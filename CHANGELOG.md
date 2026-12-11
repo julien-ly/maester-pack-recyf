@@ -7,8 +7,8 @@ Référentiel Cyber France (ReCyF) v2.5 de l'ANSSI, document de travail du 17/03
 
 - `MP.RECYF.1001`, 8.3-EE : authentification multifacteur pour tous les utilisateurs et toutes les applications
   cloud, avec `CIS.M365.5.2.2.2` ; entités essentielles seulement.
-- `MP.RECYF.1002` (préversion), 10.A.5-EI/EE : comptes activés restés sans tentative de connexion interactive plus
-  longtemps que la durée de `Recyf.JoursInactivite`, avec `DISA.V-270204`.
+- `MP.RECYF.1002` (préversion), 10.A.5-EI/EE : comptes activés sans tentative de connexion interactive dans la durée
+  fixée par `Recyf.JoursInactivite`, avec `DISA.V-270204`.
 - `MP.RECYF.1003`, 10.C.2-EI/EE : accès limité ou restreint des invités aux objets de l'annuaire, avec
   `CISA.MS.AAD.8.1`.
 - Le fichier du référentiel liste les 152 mesures du ReCyF v2.5, avec leur objectif, leur rubrique et les catégories
