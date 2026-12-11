@@ -1,0 +1,109 @@
+{
+  "$schema": "https://maester.dev/schemas/maester-pack-1.0.json",
+  "Id": "julien-ly.recyf",
+  "Guid": "8341a8ef-a3b4-423c-b8a6-6e93c4153233",
+  "Name": "Référentiel Cyber France (ReCyF) v2.5, preuve technique",
+  "Description": "Rattache des contrôles de Maester à des mesures du Référentiel Cyber France (ReCyF) v2.5, document de travail de l'ANSSI. Un résultat est une preuve technique pour une mesure ; il ne dit jamais qu'une entité atteint un objectif. Non réalisé par l'ANSSI.",
+  "Version": "0.1.0",
+  "Publisher": "julien-ly",
+  "License": "MIT",
+  "Homepage": "https://github.com/julien-ly/maester-pack-recyf",
+  "Support": "https://github.com/julien-ly/maester-pack-recyf/issues",
+  "SecurityContact": "https://github.com/julien-ly/maester-pack-recyf/security/advisories/new",
+  "Guide": "maester-pack.guide.json",
+  "Banner": "assets/banner.png",
+  "RequiresMaester": ">=3.0",
+  "Code": "RECYF",
+  "Suites": [
+    "tests"
+  ],
+  "Helpers": [
+    "helpers"
+  ],
+  "Settings": {
+    "Recyf.CategorieEntite": {
+      "Type": "string",
+      "AllowedValues": [
+        "EI",
+        "EE"
+      ],
+      "Description": "Catégorie de l'entité au sens du ReCyF : EI (entité importante) ou EE (entité essentielle). MP.RECYF.1001, rattaché à une mesure réservée aux EE, est ignoré tant que ce réglage n'est pas déclaré, et pour une EI."
+    },
+    "Recyf.JoursInactivite": {
+      "Type": "int",
+      "Description": "Nombre maximal de jours sans connexion interactive qu'admet la politique de gestion des comptes de l'entité, délai de désactivation compris (10.A.5-EI/EE), de 1 à 365. MP.RECYF.1002 est ignoré tant que ce réglage n'est pas déclaré."
+    }
+  },
+  "Uses": {
+    "Services": [
+      "Graph"
+    ],
+    "GraphScopes": [
+      "AuditLog.Read.All",
+      "Policy.Read.All",
+      "User.Read.All"
+    ],
+    "TenantWrites": [],
+    "Network": [],
+    "Modules": []
+  },
+  "Report": {
+    "Navigation": [
+      {
+        "Title": "Vue d'ensemble",
+        "Id": "overview",
+        "View": "pack"
+      },
+      {
+        "Section": "Résultats",
+        "Items": [
+          {
+            "Title": "Tous les résultats",
+            "Id": "results",
+            "View": "tests"
+          },
+          {
+            "Title": "Échecs",
+            "Id": "failed",
+            "View": "tests",
+            "Result": "Failed"
+          },
+          {
+            "Title": "Ignorés",
+            "Id": "skipped",
+            "View": "tests",
+            "Result": "Skipped"
+          }
+        ]
+      },
+      {
+        "Section": "Mise en route",
+        "Items": [
+          {
+            "Title": "Démarrer",
+            "Id": "start",
+            "View": "guide",
+            "Page": "start"
+          },
+          {
+            "Title": "Connexion",
+            "Id": "connect",
+            "View": "guide",
+            "Page": "connect"
+          },
+          {
+            "Title": "Exécution",
+            "Id": "run",
+            "View": "guide",
+            "Page": "run"
+          }
+        ]
+      },
+      {
+        "Title": "À propos du pack",
+        "Id": "about",
+        "View": "about"
+      }
+    ]
+  }
+}

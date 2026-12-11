@@ -1,0 +1,12 @@
+{
+  "Id": "RECYF",
+  "Name": "Référentiel Cyber France (ReCyF) v2.5 de l'ANSSI",
+  "HelpUrlTemplate": "https://github.com/julien-ly/maester-pack-recyf/blob/main/tests/Test.{Id}.md",
+  "Upstream": {
+    "Name": "ANSSI, RECYF : Référentiel Cyber France (ReCyF), version 2.5 du 17/03/2026, version de travail",
+    "Url": "https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf"
+  },
+  "Frameworks": [
+    { "Key": "anssi-recyf", "Version": "2.5" }
+  ]
+}

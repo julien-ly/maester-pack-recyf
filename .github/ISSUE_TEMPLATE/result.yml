@@ -1,0 +1,33 @@
+name: Un résultat semble faux
+description: Un test réussit, échoue ou est ignoré alors que vous attendiez autre chose.
+body:
+  - type: markdown
+    attributes:
+      value: Masquez les noms de tenant, les identifiants et les comptes dans tout ce que vous collez, et ne joignez jamais de fichier .raw.json.
+  - type: input
+    id: test
+    attributes:
+      label: Identifiant du test
+      placeholder: MP.RECYF.1001
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions du pack et de Maester
+      placeholder: 0.1.0 avec Maester 3.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Résultat, masqué
+      description: Le texte du résultat du test, avec le résultat de chaque contrôle qu'il exécute.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ce que vous attendiez, et pourquoi
+    validations:
+      required: true

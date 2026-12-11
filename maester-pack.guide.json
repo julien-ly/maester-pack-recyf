@@ -1,0 +1,93 @@
+{
+  "$schema": "https://maester.dev/schemas/maester-pack-guide-1.0.json",
+  "Summary": "Preuve technique pour des mesures du Référentiel Cyber France (ReCyF) v2.5, document de travail de l'ANSSI : chaque test rapporte des contrôles de Maester sous la mesure qu'ils étayent et ne dit jamais qu'une entité atteint un objectif. Pack gratuit, licence MIT, non réalisé par l'ANSSI.",
+  "Prerequisites": [
+    {
+      "Text": "Maester 3.0 ou plus récent.",
+      "Command": "Install-Module Maester -Scope CurrentUser"
+    },
+    {
+      "Text": "PowerShell 7.4 ou plus récent."
+    },
+    {
+      "Text": "Les licences de ce que lisent les tests : Microsoft Entra ID P1 pour MP.RECYF.1001 et MP.RECYF.1002. Quand Maester connaît et vérifie les licences du tenant, un test dont la licence manque est ignoré, avec la raison."
+    }
+  ],
+  "Connect": {
+    "Steps": [
+      {
+        "Text": "Connectez Maester à Microsoft Graph.",
+        "Command": "Connect-Maester -Service Graph",
+        "Url": "https://maester.dev/docs/connect-maester"
+      }
+    ],
+    "Notes": [
+      "Le pack ne fait que lire. Il ne déclare aucune modification du tenant."
+    ]
+  },
+  "Run": {
+    "Commands": [
+      {
+        "Text": "Ce pack seul, test en préversion compris",
+        "Command": "Invoke-Maester -Pack RECYF -SkipBuiltIn"
+      },
+      {
+        "Text": "Avec les tests de Maester",
+        "Command": "Invoke-Maester -Pack RECYF"
+      }
+    ],
+    "Options": [
+      {
+        "Name": "Recyf.CategorieEntite",
+        "Default": "aucune",
+        "Text": "Catégorie de votre entité au sens du ReCyF : \"EI\" (entité importante) ou \"EE\" (entité essentielle). MP.RECYF.1001 se rattache à la mesure 8.3-EE, réservée aux EE : il est ignoré pour une EI, et tant que la catégorie n'est pas déclarée."
+      },
+      {
+        "Name": "Recyf.JoursInactivite",
+        "Default": "aucune",
+        "Text": "Nombre maximal de jours sans connexion interactive qu'admet votre politique de gestion des comptes, délai de désactivation compris, de 1 à 365. MP.RECYF.1002 le passe à DISA.V-270204."
+      }
+    ],
+    "Notes": [
+      "Le ReCyF ne fixe pas ces valeurs, donc le pack n'a pas de valeur par défaut. Déclarez les vôtres dans les GlobalSettings de maester-config.json : { \"GlobalSettings\": { \"Recyf.CategorieEntite\": \"<EI ou EE>\", \"Recyf.JoursInactivite\": <jours> } }. Un test qui ne reçoit pas sa valeur est ignoré, et sa raison nomme le réglage.",
+      "Une catégorie autre que EI ou EE, ou un nombre de jours qui n'est pas un entier, arrête l'exécution avant tout test ; un nombre de jours hors de 1 à 365 termine le test en erreur.",
+      "Les 7 jours que la mesure 10.A.5-EI/EE donne en exemple sont un délai de désactivation d'un compte devenu inutile, pas un seuil d'inactivité : ne les déclarez pas comme Recyf.JoursInactivite.",
+      "MP.RECYF.1002 exécute un contrôle que Maester marque en préversion, donc c'est aussi un test en préversion : il s'exécute quand le pack est nommé avec -Pack, quand son identifiant est nommé, ou avec -IncludePreview.",
+      "Un résultat est une preuve technique pour une mesure, dans le périmètre que lisent ses contrôles. Le ReCyF v2.5 compte 152 mesures, dont beaucoup décrivent des politiques, des processus ou des revues qu'un tenant ne montre pas ; le rapport liste celles qu'aucun test ne vérifie dès que Maester affiche le référentiel complet d'un pack.",
+      "Les résultats contiennent des noms de comptes et de stratégies du tenant. Traitez le rapport comme un document interne."
+    ]
+  },
+  "AppOnly": {
+    "Supported": true,
+    "Methods": {
+      "Certificate": true,
+      "ClientSecret": true,
+      "ManagedIdentity": true,
+      "WorkloadIdentity": true
+    },
+    "Text": "Donnez à l'application les autorisations d'application Microsoft Graph de Uses.GraphScopes et connectez-la à Graph avant Invoke-Maester. Avec ces seules autorisations, Maester avertit qu'il manque la plupart de ses autorisations par défaut, utiles à ses propres tests, et il ne peut pas lire les licences : il n'ignore donc pas un test faute de licence, sauf si les plans de service du tenant sont déclarés sous Environment.Licenses dans maester-config.json, comme AAD_PREMIUM. Pour exécuter aussi les tests de Maester, ajoutez celles que sa documentation liste pour le mode application.",
+    "OtherRoles": [
+      "Microsoft Graph Directory.Read.All, si MP.RECYF.1002 se termine par l'erreur \"Neither tenant is B2C or tenant doesn't have premium license\" : Microsoft documente que la lecture de l'activité de connexion en a besoin pour obtenir les informations de licence du tenant quand elles ne sont pas en cache."
+    ],
+    "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nInvoke-Maester -Pack RECYF -SkipBuiltIn -NonInteractive",
+    "More": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
+  },
+  "Links": [
+    {
+      "Text": "ANSSI, Référentiel Cyber France (ReCyF) v2.5 du 17/03/2026, document de travail",
+      "Url": "https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf"
+    },
+    {
+      "Text": "ANSSI, la directive NIS 2",
+      "Url": "https://cyber.gouv.fr/la-directive-nis-2"
+    },
+    {
+      "Text": "Maester Packs",
+      "Url": "https://maester.dev/docs/packs"
+    }
+  ],
+  "Support": {
+    "Tests": "https://github.com/julien-ly/maester-pack-recyf/issues",
+    "Pack": "https://github.com/julien-ly/maester-pack-recyf/issues"
+  }
+}

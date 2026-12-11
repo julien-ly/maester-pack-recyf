@@ -1,0 +1,22 @@
+name: Rattachement
+description: Une mesure du ReCyF, ou la façon dont un contrôle l'étaye.
+body:
+  - type: input
+    id: mesure
+    attributes:
+      label: Mesure du ReCyF
+      placeholder: 10.A.5-EI/EE
+    validations:
+      required: true
+  - type: input
+    id: test
+    attributes:
+      label: Identifiant du test, s'il y en a un
+      placeholder: MP.RECYF.1002
+  - type: textarea
+    id: question
+    attributes:
+      label: Question ou proposition
+      description: Citez le ReCyF, avec sa version, quand cela aide.
+    validations:
+      required: true

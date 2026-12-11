@@ -1,0 +1,3 @@
+# Garde chaque fichier octet pour octet (CRLF, BOM), pour que l'empreinte du pack soit la même dans le dépôt,
+# dans un clone et dans une installation.
+* -text

@@ -1,0 +1,35 @@
+La mesure 8.3-EE du ReCyF v2.5 de l'ANSSI dit :
+
+> « Pour les accès visés à la mesure 8.2-EI/EE le mécanisme d’authentification est multifacteur et repose sur au moins un facteur de connaissance (par exemple : authentification avec une carte à puce et un code PIN). »
+
+Les accès visés sont ceux qui passent par un système d'information tiers (mesure 8.1-EI/EE) et que les personnels et les prestataires autorisés par l'entité effectuent (mesure 8.2-EI/EE, qui renvoie à elle-même dans le texte de la version 2.5). La mesure ne vise que les entités essentielles.
+
+Ce test exécute le contrôle intégré [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2) et rapporte son verdict. Ce contrôle lit les stratégies d'accès conditionnel et réussit quand une stratégie activée exige l'authentification multifacteur, ou une force d'authentification, pour tous les utilisateurs et toutes les applications cloud, avec :
+
+- aucune condition qui la restreigne : plateformes, emplacements, filtre d'appareils, types d'applications clientes, niveaux de risque ou flux d'authentification ;
+- aucun rôle exclu en dehors des deux rôles de synchronisation de l'annuaire ;
+- aucune application exclue en dehors de Microsoft Rights Management Services ;
+- aucun contrôle d'octroi qui laisse entrer un utilisateur sans authentification multifacteur.
+
+L'accès conditionnel demande Microsoft Entra ID P1.
+
+Le test est ignoré tant que le réglage `Recyf.CategorieEntite` n'est pas déclaré dans les `GlobalSettings` de `maester-config.json`, et pour une entité importante (`EI`), que la mesure ne vise pas :
+
+```
+"GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
+```
+
+**Ce qu'une réussite étaye.** Les connexions aux applications cloud de Microsoft Entra exigent l'authentification multifacteur, ou une force d'authentification, pour les utilisateurs que la stratégie n'exclut pas, d'où qu'elles viennent, donc aussi depuis un système d'information tiers. C'est une preuve technique pour 8.3-EE dans ce périmètre seulement. Le contrôle ne lit pas les méthodes : il ne montre pas le facteur de connaissance qu'exige la mesure, qu'un mot de passe ou un code PIN apporte et qu'une méthode fondée sur la seule biométrie n'apporte pas. Il accepte toute force d'authentification : Microsoft documente qu'une force n'accorde pas toujours la revendication d'authentification multifacteur, et sa propriété `requirementsSatisfied` dit si elle le fait. Il ne lit pas non plus les utilisateurs, groupes et types d'invités ou d'utilisateurs externes qu'une stratégie exclut, ni un filtre d'applications, et un groupe exclu peut contenir n'importe quel nombre de comptes : gardez la trace de qui est exclu et pourquoi, comme les comptes d'accès d'urgence. Les accès qui ne passent pas par Microsoft Entra, comme un VPN ou un bastion qui authentifie lui-même, ne sont pas lus.
+
+**Ce que signifie un échec.** Aucune stratégie activée ne remplit toutes les conditions ci-dessus. Un tenant qui exige l'authentification multifacteur autrement, par exemple par une stratégie par groupe d'applications ou seulement hors de ses emplacements de confiance, échoue au contrôle et peut tout de même mettre en œuvre la mesure, qui ne vise que les accès depuis un système d'information tiers. Lisez le résultat du contrôle ci-dessous.
+
+#### Correction
+
+Suivez la correction de [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2).
+
+#### Liens
+
+- [ANSSI, ReCyF v2.5 du 17/03/2026, document de travail : objectif 8, mesures 8.1-EI/EE à 8.3-EE](https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf)
+
+<!--- Results --->
+%TestResult%
