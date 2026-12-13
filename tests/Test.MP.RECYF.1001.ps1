@@ -6,8 +6,8 @@
     .DESCRIPTION
     La mesure 8.3-EE demande que le mécanisme d'authentification des accès qui passent par un système
     d'information tiers soit multifacteur et repose sur au moins un facteur de connaissance. Elle ne vise que les
-    entités essentielles : le test est ignoré pour une entité importante, et tant que le réglage
-    Recyf.CategorieEntite n'est pas déclaré. CIS.M365.5.2.2.2 lit les stratégies d'accès conditionnel et réussit
+    entités essentielles : le test est ignoré pour une entité importante, et quand le réglage
+    Recyf.CategorieEntite ne reçoit pas de valeur. CIS.M365.5.2.2.2 lit les stratégies d'accès conditionnel et réussit
     quand une stratégie activée exige l'authentification multifacteur, ou une force d'authentification, pour tous
     les utilisateurs et toutes les applications cloud, sans condition qui la restreigne. Il ne lit ni les méthodes
     qu'admet une force d'authentification, ni les utilisateurs, groupes et types d'invités ou d'utilisateurs

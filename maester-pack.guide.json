@@ -1,6 +1,6 @@
 {
   "$schema": "https://maester.dev/schemas/maester-pack-guide-1.0.json",
-  "Summary": "Preuve technique pour des mesures du Référentiel Cyber France (ReCyF) v2.5, document de travail de l'ANSSI : chaque test rapporte des contrôles de Maester sous la mesure qu'ils étayent et ne dit jamais qu'une entité atteint un objectif. Pack gratuit, licence MIT, non réalisé par l'ANSSI.",
+  "Summary": "Preuve technique pour des mesures du Référentiel Cyber France (ReCyF) v2.5, document de travail de l'ANSSI : chaque test rapporte des contrôles de Maester sous les mesures qu'ils étayent et ne dit jamais qu'une entité atteint un objectif. Pack gratuit, licence MIT, non réalisé par l'ANSSI.",
   "Prerequisites": [
     {
       "Text": "Maester 3.0 ou plus récent.",
@@ -10,19 +10,25 @@
       "Text": "PowerShell 7.4 ou plus récent."
     },
     {
-      "Text": "Les licences de ce que lisent les tests : Microsoft Entra ID P1 pour MP.RECYF.1001 et MP.RECYF.1002. Quand Maester connaît et vérifie les licences du tenant, un test dont la licence manque est ignoré, avec la raison."
+      "Text": "Le module PowerShell d'Exchange Online, pour MP.RECYF.1008 et MP.RECYF.1013.",
+      "Command": "Install-Module ExchangeOnlineManagement -Scope CurrentUser"
+    },
+    {
+      "Text": "Les licences de ce que lisent les tests : Microsoft Entra ID P2 ou ID Governance pour MP.RECYF.1011, Microsoft Entra ID P1 pour MP.RECYF.1001, 1002, 1004 à 1007 et 1012. Quand Maester connaît et vérifie les licences du tenant, un test dont la licence manque est ignoré, avec la raison."
     }
   ],
   "Connect": {
     "Steps": [
       {
-        "Text": "Connectez Maester à Microsoft Graph.",
-        "Command": "Connect-Maester -Service Graph",
+        "Text": "Connectez Maester à Microsoft Graph et à Exchange Online.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline",
         "Url": "https://maester.dev/docs/connect-maester"
       }
     ],
     "Notes": [
-      "Le pack ne fait que lire. Il ne déclare aucune modification du tenant."
+      "Le pack ne fait que lire. Il ne déclare aucune modification du tenant.",
+      "Avec les vérifications de service de Maester, actives par défaut, MP.RECYF.1008 et MP.RECYF.1013 sont ignorés avant de s'exécuter quand Exchange Online n'est pas connecté.",
+      "Connectez Microsoft Graph et Exchange Online au même tenant, dans une nouvelle session PowerShell : MP.RECYF.1008 lit les boîtes partagées dans Exchange Online et leurs comptes dans Microsoft Graph, et ne compte pas un compte que Graph ne renvoie pas."
     ]
   },
   "Run": {
@@ -40,7 +46,7 @@
       {
         "Name": "Recyf.CategorieEntite",
         "Default": "aucune",
-        "Text": "Catégorie de votre entité au sens du ReCyF : \"EI\" (entité importante) ou \"EE\" (entité essentielle). MP.RECYF.1001 se rattache à la mesure 8.3-EE, réservée aux EE : il est ignoré pour une EI, et tant que la catégorie n'est pas déclarée."
+        "Text": "Catégorie de votre entité au sens du ReCyF : \"EI\" (entité importante) ou \"EE\" (entité essentielle). Les tests rattachés à une mesure réservée aux EE (MP.RECYF.1001, 1004 à 1006 et 1011 à 1013) sont ignorés pour une EI, et quand la catégorie ne reçoit pas de valeur."
       },
       {
         "Name": "Recyf.JoursInactivite",
@@ -53,7 +59,9 @@
       "Une catégorie autre que EI ou EE, ou un nombre de jours qui n'est pas un entier, arrête l'exécution avant tout test ; un nombre de jours hors de 1 à 365 termine le test en erreur.",
       "Les 7 jours que la mesure 10.A.5-EI/EE donne en exemple sont un délai de désactivation d'un compte devenu inutile, pas un seuil d'inactivité : ne les déclarez pas comme Recyf.JoursInactivite.",
       "MP.RECYF.1002 exécute un contrôle que Maester marque en préversion, donc c'est aussi un test en préversion : il s'exécute quand le pack est nommé avec -Pack, quand son identifiant est nommé, ou avec -IncludePreview.",
-      "Un résultat est une preuve technique pour une mesure, dans le périmètre que lisent ses contrôles. Le ReCyF v2.5 compte 152 mesures, dont beaucoup décrivent des politiques, des processus ou des revues qu'un tenant ne montre pas ; le rapport liste celles qu'aucun test ne vérifie dès que Maester affiche le référentiel complet d'un pack.",
+      "MP.RECYF.1010 est ignoré avec les réglages de consentement par défaut de Microsoft : son contrôle laisse à une revue manuelle la stratégie des clients de messagerie, que Microsoft active par défaut. MP.RECYF.1008 est ignoré quand le tenant n'a pas de boîte partagée. Un test ignoré n'est pas une réussite : voir les pages des tests.",
+      "Un résultat est une preuve technique pour les mesures que nomme son test, dans le périmètre que lisent ses contrôles. Sur les 152 mesures du ReCyF v2.5, 63 sont de celles qu'un environnement Microsoft peut montrer, et 9 ont un test. À partir de Maester 3.1.0-preview20, le rapport affiche les 152, groupées par objectif, y compris celles qu'aucun test ne vérifie.",
+      "Une exécution sans échec ne veut pas dire que les objectifs du ReCyF sont atteints. Un résultat porte sur le tenant Microsoft auquel l'exécution se connecte : les autres fournisseurs d'identité, annuaires, tenants ou systèmes de l'organisation se prouvent par d'autres moyens pour les mêmes mesures.",
       "Les résultats contiennent des noms de comptes et de stratégies du tenant. Traitez le rapport comme un document interne."
     ]
   },
@@ -65,11 +73,14 @@
       "ManagedIdentity": true,
       "WorkloadIdentity": true
     },
-    "Text": "Donnez à l'application les autorisations d'application Microsoft Graph de Uses.GraphScopes et connectez-la à Graph avant Invoke-Maester. Avec ces seules autorisations, Maester avertit qu'il manque la plupart de ses autorisations par défaut, utiles à ses propres tests, et il ne peut pas lire les licences : il n'ignore donc pas un test faute de licence, sauf si les plans de service du tenant sont déclarés sous Environment.Licenses dans maester-config.json, comme AAD_PREMIUM. Pour exécuter aussi les tests de Maester, ajoutez celles que sa documentation liste pour le mode application.",
+    "Text": "Donnez à l'application les autorisations d'application Microsoft Graph de Uses.GraphScopes et connectez-la à Graph avant Invoke-Maester. Avec ces seules autorisations, Maester avertit qu'il manque la plupart de ses autorisations par défaut, et il ne peut pas lire les licences : il n'ignore donc pas un test faute de licence, sauf si les plans de service du tenant sont déclarés sous Environment.Licenses dans maester-config.json, comme AAD_PREMIUM et AAD_PREMIUM_P2. Pour exécuter aussi les tests de Maester, ajoutez celles que sa documentation liste pour le mode application.",
     "OtherRoles": [
-      "Microsoft Graph Directory.Read.All, si MP.RECYF.1002 se termine par l'erreur \"Neither tenant is B2C or tenant doesn't have premium license\" : Microsoft documente que la lecture de l'activité de connexion en a besoin pour obtenir les informations de licence du tenant quand elles ne sont pas en cache."
+      "Microsoft Graph Directory.Read.All, si MP.RECYF.1002 se termine par l'erreur \"Neither tenant is B2C or tenant doesn't have premium license\" : Microsoft documente que la lecture de l'activité de connexion en a besoin pour obtenir les informations de licence du tenant quand elles ne sont pas en cache.",
+      "Exchange Online, pour MP.RECYF.1008 et 1013 : l'autorisation d'application Exchange.ManageAsApp, et le principal de service de l'application enregistré dans Exchange Online par New-ServicePrincipal, avec pour -ObjectId l'ID d'objet de l'application d'entreprise, pas celui de l'inscription.",
+      "Pour ce principal de service, les rôles View-Only Configuration et View-Only Recipients (New-ManagementRoleAssignment -App), sans rôle Microsoft Entra, essayés avec le pack NIS2 v0.2.0, qui lance les mêmes contrôles. Avec le premier seul, Get-EXOMailbox renvoie 401 et MP.RECYF.1008 finit en erreur.",
+      "À la place des deux rôles Exchange, Global Reader marche aussi, comme le décrit la documentation de Maester : il donne en plus à l'application des lectures Microsoft Graph que n'ouvrent pas les quatre autorisations, comme les licences du tenant."
     ],
-    "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nInvoke-Maester -Pack RECYF -SkipBuiltIn -NonInteractive",
+    "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nConnect-ExchangeOnline -AppId <app id> -CertificateThumbprint <thumbprint> -Organization <tenant>.onmicrosoft.com -ShowBanner:$false\nInvoke-Maester -Pack RECYF -SkipBuiltIn -NonInteractive",
     "More": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
   },
   "Links": [

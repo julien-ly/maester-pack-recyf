@@ -10,7 +10,7 @@
     le nombre de jours donné, ou ne s'est jamais connecté et a été créé avant. Le contrôle repère les comptes
     inutilisés, faute de savoir lesquels ne sont plus nécessaires : ce test lui passe la durée maximale sans
     connexion interactive qu'admet la politique de l'entité, délai de désactivation compris, depuis le réglage
-    Recyf.JoursInactivite, et il est ignoré tant que ce réglage n'est pas déclaré. Une réussite étaye 10.A.5-EI/EE
+    Recyf.JoursInactivite, et il est ignoré quand ce réglage ne reçoit pas de valeur. Une réussite étaye 10.A.5-EI/EE
     pour les comptes d'utilisateur de Microsoft Entra. Elle ne montre pas qu'un compte encore utilisé est encore
     nécessaire, ni la revue des comptes.
 

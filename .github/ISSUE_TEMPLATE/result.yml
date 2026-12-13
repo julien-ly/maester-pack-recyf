@@ -15,7 +15,7 @@ body:
     id: versions
     attributes:
       label: Versions du pack et de Maester
-      placeholder: 0.1.0 avec Maester 3.0.0
+      placeholder: La version du pack donnée par Get-MtPack, et celle de Maester
     validations:
       required: true
   - type: textarea
