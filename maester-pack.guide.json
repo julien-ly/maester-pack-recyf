@@ -1,34 +1,62 @@
 {
   "$schema": "https://maester.dev/schemas/maester-pack-guide-1.0.json",
-  "Summary": "Preuve technique pour des mesures du Référentiel Cyber France (ReCyF) v2.5, document de travail de l'ANSSI : chaque test rapporte des contrôles de Maester sous les mesures qu'ils étayent et ne dit jamais qu'une entité atteint un objectif. Pack gratuit, licence MIT, non réalisé par l'ANSSI.",
+  "Summary": "Preuve technique pour le ReCyF v2.5, document de travail : chaque test rapporte des contrôles de Maester ou ses lectures sous les mesures qu'il étaye, jamais un objectif atteint. 32 des 152 mesures ont un test. Licence MIT hors éléments du ReCyF. L'ANSSI n'a ni réalisé, ni relu, ni approuvé ce pack.",
   "Prerequisites": [
     {
-      "Text": "Maester 3.0 ou plus récent.",
+      "Text": "Maester 3.0 ou plus récent, sous PowerShell 7.4 ou plus récent.",
       "Command": "Install-Module Maester -Scope CurrentUser"
     },
     {
-      "Text": "PowerShell 7.4 ou plus récent."
-    },
-    {
-      "Text": "Le module PowerShell d'Exchange Online, pour MP.RECYF.1008 et MP.RECYF.1013.",
+      "Text": "Le module PowerShell d'Exchange Online, pour les tests qui lisent Exchange Online (MP.RECYF.1008, 1013, 1026, 1038, 1039 et 1047) ou Security & Compliance PowerShell (MP.RECYF.1039).",
       "Command": "Install-Module ExchangeOnlineManagement -Scope CurrentUser"
     },
     {
-      "Text": "Les licences de ce que lisent les tests : Microsoft Entra ID P2 ou ID Governance pour MP.RECYF.1011, Microsoft Entra ID P1 pour MP.RECYF.1001, 1002, 1004 à 1007 et 1012. Quand Maester connaît et vérifie les licences du tenant, un test dont la licence manque est ignoré, avec la raison."
+      "Text": "Le module Az.Accounts, pour les tests qui lisent Azure : MP.RECYF.1020, 1021, 1041 à 1044, 1048 et 1049.",
+      "Command": "Install-Module Az.Accounts -Scope CurrentUser"
+    },
+    {
+      "Text": "Le module MicrosoftTeams, pour MP.RECYF.1038.",
+      "Command": "Install-Module MicrosoftTeams -Scope CurrentUser"
+    },
+    {
+      "Text": "Le module communautaire ADOPS, que Maester n'installe pas, pour les tests qui lisent Azure DevOps : MP.RECYF.1030 et MP.RECYF.1050.",
+      "Command": "Install-Module ADOPS -Scope CurrentUser"
+    },
+    {
+      "Text": "Pour MP.RECYF.1031 : l'application GitHub de Maester, que Connect-Maester propose d'installer pour l'organisation, ou un jeton dans MAESTER_GITHUB_TOKEN ou GH_TOKEN.",
+      "Url": "https://maester.dev/docs/connect-maester#connect-to-github-optional"
+    },
+    {
+      "Text": "MP.RECYF.1027 à 1029, 1034, 1036, 1037 et 1045 : un contrôleur de domaine en LDAPS (StartTLS sous Windows) et un compte du domaine. 1029 lit SYSVOL en SMB sur TCP 445 (smbclient sous Linux et macOS) ; 1045 ouvre une session WinRM sur chaque contrôleur, refusée par défaut à un compte sans privilège."
+    },
+    {
+      "Text": "Les licences de ce que lisent les tests : chaque test déclare la sienne dans son attribut License ; un test dont les contrôles demandent des licences différentes n'en déclare aucune, et chaque contrôle est ignoré faute de la sienne. Le README les liste toutes."
     }
   ],
   "Connect": {
     "Steps": [
       {
-        "Text": "Connectez Maester à Microsoft Graph et à Exchange Online.",
-        "Command": "Connect-Maester -Service Graph, ExchangeOnline",
+        "Text": "Connectez Maester à Microsoft Graph, à Exchange Online et à Security & Compliance PowerShell.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SecurityCompliance",
         "Url": "https://maester.dev/docs/connect-maester"
+      },
+      {
+        "Text": "Pour les tests d'Active Directory, ajoutez ActiveDirectory aux services de la même commande, avec votre domaine et un contrôleur de domaine. Ajoutez -ActiveDirectoryCredential quand la session ne tourne pas sous un compte du domaine.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SecurityCompliance, ActiveDirectory -ActiveDirectoryDomain '<domaine>' -ActiveDirectoryServer '<contrôleur de domaine>'",
+        "Url": "https://maester.dev/docs/connect-maester/ad-connection-troubleshooting"
+      },
+      {
+        "Text": "Pour les tests qui lisent Microsoft Teams, Azure, Azure DevOps ou GitHub, ajoutez ces services à la même commande, avec les organisations Azure DevOps et GitHub.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SecurityCompliance, Teams, Azure, ActiveDirectory, AzureDevOps, GitHub -ActiveDirectoryDomain '<domaine>' -ActiveDirectoryServer '<contrôleur de domaine>' -AzureDevOpsOrganization '<organisation>' -GitHubOrganization '<organisation>'",
+        "Url": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
       }
     ],
     "Notes": [
       "Le pack ne fait que lire. Il ne déclare aucune modification du tenant.",
-      "Avec les vérifications de service de Maester, actives par défaut, MP.RECYF.1008 et MP.RECYF.1013 sont ignorés avant de s'exécuter quand Exchange Online n'est pas connecté.",
-      "Connectez Microsoft Graph et Exchange Online au même tenant, dans une nouvelle session PowerShell : MP.RECYF.1008 lit les boîtes partagées dans Exchange Online et leurs comptes dans Microsoft Graph, et ne compte pas un compte que Graph ne renvoie pas."
+      "Avec les vérifications de service de Maester, actives par défaut, les tests qui lisent Exchange Online ou Security & Compliance PowerShell sont ignorés avant de s'exécuter quand ce service n'est pas connecté.",
+      "Connectez Microsoft Graph et Exchange Online au même tenant, dans une nouvelle session PowerShell : MP.RECYF.1008 lit les boîtes partagées dans Exchange Online et leurs comptes dans Microsoft Graph, et demande une investigation quand une boîte n'a pas de compte que Graph renvoie.",
+      "Maester ne connecte Active Directory que quand Connect-Maester le nomme : sans cette connexion, il rapporte MP.RECYF.1027 à 1029, 1034, 1036, 1037 et 1045 comme non exécutés (OptInServiceNotConnected), pas comme ignorés. Les tests d'Active Directory ne lisent que le domaine du contrôleur qu'ils joignent.",
+      "Connect-Maester ne demande pas AttackSimulation.Read.All (MP.RECYF.1015), PrivilegedEligibilitySchedule.Read.AzureADGroup (1035) ni Agreement.Read.All (1014). En délégué, consentez-les une fois pour l'application avec laquelle Maester se connecte, comme le montre le README ; en mode application, donnez-les à l'application."
     ]
   },
   "Run": {
@@ -46,23 +74,93 @@
       {
         "Name": "Recyf.CategorieEntite",
         "Default": "aucune",
-        "Text": "Catégorie de votre entité au sens du ReCyF : \"EI\" (entité importante) ou \"EE\" (entité essentielle). Les tests rattachés à une mesure réservée aux EE (MP.RECYF.1001, 1004 à 1006 et 1011 à 1013) sont ignorés pour une EI, et quand la catégorie ne reçoit pas de valeur."
+        "Text": "Catégorie de votre entité au sens du ReCyF : \"EI\" (entité importante) ou \"EE\" (entité essentielle). Les tests qui ne se rattachent qu'à des mesures réservées aux EE sont ignorés pour une EI, et quand la catégorie ne reçoit pas de valeur."
       },
       {
         "Name": "Recyf.JoursInactivite",
         "Default": "aucune",
         "Text": "Nombre maximal de jours sans connexion interactive qu'admet votre politique de gestion des comptes, délai de désactivation compris, de 1 à 365. MP.RECYF.1002 le passe à DISA.V-270204."
+      },
+      {
+        "Name": "Recyf.ConditionsUtilisationId",
+        "Default": "aucune",
+        "Text": "ID d'objet des conditions d'utilisation de Microsoft Entra qui présentent votre charte d'usage des systèmes d'information. MP.RECYF.1014 en lit l'exigence dans l'accès conditionnel."
+      },
+      {
+        "Name": "Recyf.JoursSensibilisation",
+        "Default": "aucune",
+        "Text": "Nombre de jours dans lequel votre programme de sensibilisation répète ses actions, de 1 à 730. MP.RECYF.1015 le compare à la formation à la simulation d'attaque."
+      },
+      {
+        "Name": "Recyf.JoursSynchronisationAppareils",
+        "Default": "aucune",
+        "Text": "Nombre de jours sans synchronisation après lequel votre inventaire ne compte plus un appareil comme à jour, de 1 à 365. MP.RECYF.1016 le compare aux appareils d'Intune."
+      },
+      {
+        "Name": "Recyf.JoursInstallationCorrectifs",
+        "Default": "aucune",
+        "Text": "Nombre de jours dans lequel votre procédure fait installer les mises à jour qualité sur les postes Windows, de 1 à 365. MP.RECYF.1017 le passe à ASD.ISM-1695."
+      },
+      {
+        "Name": "Recyf.JoursVulnerabilitesCritiques",
+        "Default": "aucune",
+        "Text": "Nombre de jours après sa publication au-delà duquel votre gestion des vulnérabilités compte une vulnérabilité critique encore ouverte comme non traitée, de 1 à 365. MP.RECYF.1018 le compare à Defender Vulnerability Management."
+      },
+      {
+        "Name": "Recyf.GroupePiloteMisesAJour",
+        "Default": "aucune",
+        "Text": "ID d'objet du groupe Microsoft Entra dont les appareils testent en premier les mises à jour qualité de Windows. MP.RECYF.1019 compare ses anneaux de mise à jour à ceux des autres appareils."
+      },
+      {
+        "Name": "Recyf.EtiquetteRessourcesCritiques",
+        "Default": "aucune",
+        "Text": "Étiquette de vos ressources Azure critiques, sous la forme Nom=Valeur. MP.RECYF.1020 lit leur accès réseau public."
+      },
+      {
+        "Name": "Recyf.VersionTlsMinimale",
+        "Default": "aucune",
+        "Text": "Plus ancienne version de TLS que vos services Azure peuvent accepter, \"1.2\" ou \"1.3\". MP.RECYF.1021 la compare à leur version minimale."
+      },
+      {
+        "Name": "Recyf.JoursInactiviteOrdinateurs",
+        "Default": "aucune",
+        "Text": "Nombre de jours sans connexion après lequel votre politique désactive un compte d'ordinateur, de 14 à 365. MP.RECYF.1027 le passe à AD-DCOMP-06."
+      },
+      {
+        "Name": "Recyf.GroupePostesAdministration",
+        "Default": "aucune",
+        "Text": "ID d'objet du groupe Microsoft Entra dont les appareils membres sont vos postes d'administration. MP.RECYF.1035 lit les appareils des connexions interactives réussies des titulaires actuels des rôles très privilégiés sur 7 jours, MP.RECYF.1046 les réglages des postes."
+      },
+      {
+        "Name": "Recyf.PerimetresSauvegarde",
+        "Default": "aucune",
+        "Text": "Périmètres que votre plan de sauvegarde protège avec Azure Backup : [\"AzureVirtualMachines\"]. MP.RECYF.1041 est ignoré sans eux."
+      },
+      {
+        "Name": "Recyf.RedondanceSauvegardes",
+        "Default": "aucune",
+        "Text": "Redondance de stockage dont vos copies de sauvegarde ont besoin, \"ZoneRedundant\" ou \"GeoRedundant\". MP.RECYF.1043 exige exactement celle-ci de chaque coffre : l'une ne vaut pas l'autre."
+      },
+      {
+        "Name": "Recyf.JoursRetentionSauvegardes",
+        "Default": "aucune",
+        "Text": "Rétention minimale, en jours, de chaque point de restauration que gardent vos stratégies de sauvegarde, de 1 à 36500. MP.RECYF.1044 la compare à chaque planification lue des stratégies en service, et, pour une charge de travail dans une machine virtuelle, à celles des sauvegardes complètes."
+      },
+      {
+        "Name": "Recyf.CategoriesJournauxEntra",
+        "Default": "aucune",
+        "Text": "Catégories de journaux de Microsoft Entra que collecte votre supervision, comme [\"AuditLogs\", \"SignInLogs\"]. MP.RECYF.1048 les passe à CISA.MS.AAD.4.1 avec un paramètre de diagnostic ou aucun, et décide lui-même à partir de deux ; le ReCyF n'en nomme pas, donc le test est ignoré sans elles."
       }
     ],
     "Notes": [
-      "Le ReCyF ne fixe pas ces valeurs, donc le pack n'a pas de valeur par défaut. Déclarez les vôtres dans les GlobalSettings de maester-config.json : { \"GlobalSettings\": { \"Recyf.CategorieEntite\": \"<EI ou EE>\", \"Recyf.JoursInactivite\": <jours> } }. Un test qui ne reçoit pas sa valeur est ignoré, et sa raison nomme le réglage.",
-      "Une catégorie autre que EI ou EE, ou un nombre de jours qui n'est pas un entier, arrête l'exécution avant tout test ; un nombre de jours hors de 1 à 365 termine le test en erreur.",
-      "Les 7 jours que la mesure 10.A.5-EI/EE donne en exemple sont un délai de désactivation d'un compte devenu inutile, pas un seuil d'inactivité : ne les déclarez pas comme Recyf.JoursInactivite.",
+      "Le ReCyF ne fixe pas ces valeurs : le pack n'en a pas par défaut. Déclarez les vôtres dans les GlobalSettings de maester-config.json (voir le README). Un test sans sa valeur est ignoré, et sa raison nomme le réglage. Une valeur que le manifeste n'admet pas (catégorie, version de TLS, redondance) ou un nombre non entier arrête l'exécution ; une valeur hors des bornes termine le test en erreur.",
+      "Deux durées viennent du texte, sans réglage : la revue « au moins annuellement » de 10.C.4-EI/EE, que MP.RECYF.1032 et 1033 lisent sur l'année écoulée, et le délai d'un an du point vuln_krbtgt de l'ANSSI, que lit MP.RECYF.1036.",
+      "Les 7 jours que la mesure 10.A.5-EI/EE donne en exemple sont un délai de désactivation d'un compte devenu inutile, pas un seuil d'inactivité : ne les déclarez pas comme Recyf.JoursInactivite. MP.RECYF.1027 demande une investigation, jamais un échec, et liste un ordinateur activé qui ne s'est jamais connecté, quelle que soit la durée.",
       "MP.RECYF.1002 exécute un contrôle que Maester marque en préversion, donc c'est aussi un test en préversion : il s'exécute quand le pack est nommé avec -Pack, quand son identifiant est nommé, ou avec -IncludePreview.",
       "MP.RECYF.1010 est ignoré avec les réglages de consentement par défaut de Microsoft : son contrôle laisse à une revue manuelle la stratégie des clients de messagerie, que Microsoft active par défaut. MP.RECYF.1008 est ignoré quand le tenant n'a pas de boîte partagée. Un test ignoré n'est pas une réussite : voir les pages des tests.",
-      "Un résultat est une preuve technique pour les mesures que nomme son test, dans le périmètre que lisent ses contrôles. Sur les 152 mesures du ReCyF v2.5, 63 sont de celles qu'un environnement Microsoft peut montrer, et 9 ont un test. À partir de Maester 3.1.0-preview20, le rapport affiche les 152, groupées par objectif, y compris celles qu'aucun test ne vérifie.",
-      "Une exécution sans échec ne veut pas dire que les objectifs du ReCyF sont atteints. Un résultat porte sur le tenant Microsoft auquel l'exécution se connecte : les autres fournisseurs d'identité, annuaires, tenants ou systèmes de l'organisation se prouvent par d'autres moyens pour les mêmes mesures.",
-      "Les résultats contiennent des noms de comptes et de stratégies du tenant. Traitez le rapport comme un document interne."
+      "Un résultat est une preuve technique pour les mesures que nomme son test. Le référentiel liste les 152 mesures du ReCyF v2.5 ; les 54 que seules des mesures organisationnelles peuvent mettre en œuvre et les 5 qui sont hors de l'environnement Microsoft n'ont pas de test et portent un titre qui le dit. À partir de Maester 3.1.0-preview20, le rapport affiche aussi les mesures sans test.",
+      "Une exécution sans échec ne veut pas dire que les objectifs du ReCyF sont atteints. Un résultat porte sur le tenant Microsoft auquel l'exécution se connecte et, pour les tests d'Active Directory, sur le domaine qu'elle lit : les autres fournisseurs d'identité, annuaires, tenants ou systèmes de l'organisation se prouvent par d'autres moyens pour les mêmes mesures.",
+      "Les résultats contiennent des noms de comptes, de stratégies, d'appareils et de ressources du tenant. Traitez le rapport comme un document interne."
     ]
   },
   "AppOnly": {
@@ -73,14 +171,17 @@
       "ManagedIdentity": true,
       "WorkloadIdentity": true
     },
-    "Text": "Donnez à l'application les autorisations d'application Microsoft Graph de Uses.GraphScopes et connectez-la à Graph avant Invoke-Maester. Avec ces seules autorisations, Maester avertit qu'il manque la plupart de ses autorisations par défaut, et il ne peut pas lire les licences : il n'ignore donc pas un test faute de licence, sauf si les plans de service du tenant sont déclarés sous Environment.Licenses dans maester-config.json, comme AAD_PREMIUM et AAD_PREMIUM_P2. Pour exécuter aussi les tests de Maester, ajoutez celles que sa documentation liste pour le mode application.",
+    "Text": "Donnez à l'application les autorisations d'application Microsoft Graph de Uses.GraphScopes et connectez-la à Graph avant Invoke-Maester. Maester avertit qu'il manque la plupart de ses autorisations par défaut ; LicenseAssignment.Read.All lui fait lire les licences du tenant, et il ignore un test faute de licence, comme en délégué. Seul le certificat a été essayé, le 15 décembre 2026 : le secret client, l'identité managée et l'identité de charge de travail ne l'ont pas été. Les tests d'Active Directory ne passent pas par l'application.",
     "OtherRoles": [
-      "Microsoft Graph Directory.Read.All, si MP.RECYF.1002 se termine par l'erreur \"Neither tenant is B2C or tenant doesn't have premium license\" : Microsoft documente que la lecture de l'activité de connexion en a besoin pour obtenir les informations de licence du tenant quand elles ne sont pas en cache.",
-      "Exchange Online, pour MP.RECYF.1008 et 1013 : l'autorisation d'application Exchange.ManageAsApp, et le principal de service de l'application enregistré dans Exchange Online par New-ServicePrincipal, avec pour -ObjectId l'ID d'objet de l'application d'entreprise, pas celui de l'inscription.",
-      "Pour ce principal de service, les rôles View-Only Configuration et View-Only Recipients (New-ManagementRoleAssignment -App), sans rôle Microsoft Entra, essayés avec le pack NIS2 v0.2.0, qui lance les mêmes contrôles. Avec le premier seul, Get-EXOMailbox renvoie 401 et MP.RECYF.1008 finit en erreur.",
-      "À la place des deux rôles Exchange, Global Reader marche aussi, comme le décrit la documentation de Maester : il donne en plus à l'application des lectures Microsoft Graph que n'ouvrent pas les quatre autorisations, comme les licences du tenant."
+      "Microsoft Graph Directory.Read.All, si MP.RECYF.1002 ou 1035 se termine par l'erreur \"Neither tenant is B2C or tenant doesn't have premium license\" : Microsoft documente que la lecture de l'activité de connexion en a besoin pour obtenir les licences du tenant quand elles ne sont pas en cache.",
+      "Exchange.ManageAsApp, deux fois quand l'application se connecte aux deux : sur l'API Office 365 Exchange Online pour Exchange Online, et sur l'API Microsoft Exchange Online Protection pour Security & Compliance PowerShell.",
+      "Exchange Online : le principal de service de l'application enregistré par New-ServicePrincipal, avec pour -ObjectId l'ID d'objet de l'application d'entreprise, pas celui de l'inscription.",
+      "Pour ce principal de service, les rôles View-Only Configuration et View-Only Recipients (New-ManagementRoleAssignment -App), sans rôle Microsoft Entra. Le 15 décembre 2026, avec le premier seul, Get-EXOMailbox a renvoyé 401 ; MP.RECYF.1008 est maintenant ignoré sur ce refus, qu'il nomme.",
+      "Security & Compliance PowerShell, pour MP.RECYF.1039 : au lab, l'appartenance de l'application au groupe de rôles Security Reader, connectée par Connect-IPPSSession et un certificat. Microsoft documente aussi des rôles Microsoft Entra attribués à l'application.",
+      "Azure : le rôle Reader sur les abonnements, pour les tests qui lisent Azure Resource Graph ; MP.RECYF.1048 et 1049 lisent des paramètres de diagnostic au niveau du tenant, que Reader sur un abonnement ne donne pas.",
+      "Microsoft Teams, pour MP.RECYF.1038 : Microsoft Graph Organization.Read.All, que demandent toutes les commandes de Microsoft Teams PowerShell en mode application, et un rôle Microsoft Entra donné à l'application ; ce mode n'a pas été vu au lab."
     ],
-    "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nConnect-ExchangeOnline -AppId <app id> -CertificateThumbprint <thumbprint> -Organization <tenant>.onmicrosoft.com -ShowBanner:$false\nInvoke-Maester -Pack RECYF -SkipBuiltIn -NonInteractive",
+    "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nConnect-ExchangeOnline -AppId <app id> -CertificateThumbprint <thumbprint> -Organization <tenant>.onmicrosoft.com -ShowBanner:$false\nConnect-IPPSSession -AppId <app id> -CertificateThumbprint <thumbprint> -Organization <tenant>.onmicrosoft.com -ShowBanner:$false\nConnect-AzAccount -ServicePrincipal -ApplicationId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint>\nInvoke-Maester -Pack RECYF -SkipBuiltIn -NonInteractive",
     "More": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
   },
   "Links": [

@@ -10,7 +10,7 @@ pourrait faire. Masquez les noms de tenant, les identifiants et les comptes, et 
 
 ## Périmètre
 
-Les fichiers de ce pack : les tests et leurs pages, le helper, le manifeste, le guide et le fichier du référentiel.
+Les fichiers de ce pack : les tests et leurs pages, les helpers, le manifeste, le guide et le fichier du référentiel.
 Une vulnérabilité d'un contrôle intégré ou du moteur de Maester relève de Maester, par sa
 [politique de sécurité](https://github.com/maester365/maester/security/policy). Un désaccord sur un rattachement
 n'est pas un problème de sécurité : ouvrez une [issue](https://github.com/julien-ly/maester-pack-recyf/issues).

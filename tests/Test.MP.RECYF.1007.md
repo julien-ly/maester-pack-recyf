@@ -27,6 +27,8 @@ Un appareil conforme ou joint hybride n'est pas forcément un poste dédié à l
 
 **Ce que signifie un échec.** Aucune stratégie activée ne remplit ces conditions. Lisez le résultat du contrôle sous **What Maester found**.
 
+**Ce qu'il faut garder.** Un téléchargement des journaux de connexion, dans le centre d'administration Microsoft Entra sous Entra ID > Monitoring & health > Sign-in logs > Download, montre pour chaque connexion les stratégies d'accès conditionnel qui se sont appliquées, ce que le contrôle ne lit pas. Choisissez JSON pour garder aussi les résultats des stratégies en mode rapport seul.
+
 #### Correction
 
 Suivez l'article de Microsoft [Require compliant device or Microsoft Entra hybrid joined device for administrators](https://learn.microsoft.com/entra/identity/conditional-access/policy-alt-admin-device-compliand-hybrid) : la page de [MT.1014](https://maester.dev/docs/tests/MT.1014) ne donne pas d'étapes.

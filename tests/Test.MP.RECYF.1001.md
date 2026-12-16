@@ -23,6 +23,8 @@ Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de 
 
 **Ce que signifie un échec.** Aucune stratégie activée ne remplit toutes les conditions ci-dessus. Un tenant qui exige l'authentification multifacteur autrement, par exemple par une stratégie par groupe d'applications ou seulement hors de ses emplacements de confiance, échoue au contrôle et peut tout de même mettre en œuvre la mesure, qui ne vise que les accès depuis un système d'information tiers. Lisez le résultat du contrôle sous **What Maester found**.
 
+**Ce qu'il faut garder.** Un téléchargement des journaux de connexion, dans le centre d'administration Microsoft Entra sous Entra ID > Monitoring & health > Sign-in logs > Download, montre pour chaque connexion les stratégies d'accès conditionnel qui se sont appliquées, ce que le contrôle ne lit pas. Choisissez JSON pour garder aussi les résultats des stratégies en mode rapport seul.
+
 #### Correction
 
 Suivez la correction de [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2).

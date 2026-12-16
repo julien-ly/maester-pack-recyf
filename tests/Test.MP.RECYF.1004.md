@@ -32,6 +32,8 @@ Les identités et les connexions hors de ce tenant Microsoft Entra, comme les co
 
 **Ce que signifie un échec.** Aucune stratégie activée ne remplit toutes les conditions ci-dessus, par exemple parce qu'elle laisse de côté Global Reader ou vise tous les utilisateurs. Lisez le résultat du contrôle sous **What Maester found**.
 
+**Ce qu'il faut garder.** Un téléchargement des journaux de connexion, dans le centre d'administration Microsoft Entra sous Entra ID > Monitoring & health > Sign-in logs > Download, montre pour chaque connexion les stratégies d'accès conditionnel qui se sont appliquées, ce que le contrôle ne lit pas. Choisissez JSON pour garder aussi les résultats des stratégies en mode rapport seul.
+
 #### Correction
 
 Suivez la correction de [CIS.M365.5.2.2.1](https://maester.dev/docs/tests/CIS.M365.5.2.2.1).

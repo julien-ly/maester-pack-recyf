@@ -28,6 +28,8 @@ Les identités et les connexions hors de ce tenant Microsoft Entra, comme les co
 
 **Ce que signifie un échec.** Aucune stratégie activée ne remplit ces conditions. Lisez le résultat du contrôle sous **What Maester found**.
 
+**Ce qu'il faut garder.** Un téléchargement des journaux de connexion, dans le centre d'administration Microsoft Entra sous Entra ID > Monitoring & health > Sign-in logs > Download, montre pour chaque connexion les stratégies d'accès conditionnel qui se sont appliquées, ce que le contrôle ne lit pas. Choisissez JSON pour garder aussi les résultats des stratégies en mode rapport seul.
+
 #### Correction
 
 Suivez l'article de Microsoft [Require MFA for Azure management](https://learn.microsoft.com/entra/identity/conditional-access/policy-old-require-mfa-azure-mgmt) : la page de [MT.1008](https://maester.dev/docs/tests/MT.1008) ne donne pas d'étapes.

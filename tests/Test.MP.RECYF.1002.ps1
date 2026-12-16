@@ -48,5 +48,6 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'DISA.V-270204' -Parameter @{ MaximumInactiveDays = $JoursInactivite } -Reading "Une réussite étaye la mesure 10.A.5-EI/EE pour les comptes d'utilisateur de Microsoft Entra : aucun n'est resté plus de $JoursInactivite jours sans tentative de connexion interactive, comptés depuis sa création quand il n'en a aucune. Un compte qui n'a ni l'une ni l'autre date n'est pas signalé."
+    $jours = if ($JoursInactivite -eq 1) { '1 jour' } else { "$JoursInactivite jours" }
+    Invoke-MtRecyfBuiltInCheck -Id 'DISA.V-270204' -Parameter @{ MaximumInactiveDays = $JoursInactivite } -Reading "Une réussite étaye la mesure 10.A.5-EI/EE pour les comptes d'utilisateur de Microsoft Entra : aucun n'est resté plus de $jours sans tentative de connexion interactive, comptés depuis sa création quand il n'en a aucune. Un compte qui n'a ni l'une ni l'autre date n'est pas signalé."
 }

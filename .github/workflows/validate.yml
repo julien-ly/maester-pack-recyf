@@ -1,0 +1,200 @@
+name: Validation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      MAESTER_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Maester 3.0.0
+        shell: pwsh
+        run: Install-Module Maester -RequiredVersion 3.0.0 -Scope CurrentUser -Force
+
+      - name: Test-MtPack, valide avec un risque Low
+        shell: pwsh
+        run: |
+          $t = Test-MtPack -Path .
+          '{0} | risque {1} | {2} erreurs, {3} avertissements, {4} constats | {5}' -f $t.IsValid, $t.Risk, @($t.Errors).Count, @($t.Warnings).Count, @($t.Findings).Count, $t.Digest
+          @($t.Errors) + @($t.Warnings) + @($t.Findings) | Where-Object { $_ } | Format-List | Out-String -Width 200
+          if (-not $t.IsValid -or $t.Risk -ne 'Low') { throw 'Le pack doit être valide, avec un risque Low.' }
+
+      - name: Guide contre son schéma (Maester 3.0.0)
+        shell: pwsh
+        run: |
+          # Le schéma au commit du tag 3.0.0 de maester365/maester ; Test-MtPack ne vérifie pas le guide contre lui.
+          $uri = 'https://raw.githubusercontent.com/maester365/maester/c176c6631ed37fcd3bfbc8ae2182d45a05888a3c/website/public/schemas/maester-pack-guide-1.0.json'
+          $schema = Join-Path ([IO.Path]::GetTempPath()) 'maester-pack-guide-1.0.json'
+          Invoke-WebRequest -Uri $uri -OutFile $schema
+          $ok = Test-Json -Json (Get-Content -Raw ./maester-pack.guide.json) -SchemaFile $schema -ErrorVariable errs -ErrorAction SilentlyContinue
+          @($errs) | ForEach-Object { $_.Exception.Message }
+          if (-not $ok) { throw "maester-pack.guide.json ne passe pas son schéma : $(@($errs).Count) erreurs." }
+          'Le guide passe son schéma.'
+
+      - name: Nombres cités dans les textes
+        shell: pwsh
+        run: |
+          $fw = Get-Content tests/frameworks/anssi-recyf.json -Raw | ConvertFrom-Json
+          $requirements = @($fw.Requirements)
+          $ids = @($requirements | ForEach-Object { [string]$_.Id })
+          $organisationalIds = @($requirements | Where-Object { $_.PSObject.Properties['Title'] -and [string]$_.Title -like 'Organisationnel :*' } | ForEach-Object { [string]$_.Id })
+          $outsideIds = @($requirements | Where-Object { $_.PSObject.Properties['Title'] -and [string]$_.Title -like 'Hors de l''environnement Microsoft :*' } | ForEach-Object { [string]$_.Id })
+          $tests = @(Get-ChildItem tests -Filter 'Test.MP.RECYF.*.ps1')
+          $parsed = @(foreach ($f in $tests) {
+              $parseErrors = $null
+              $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$parseErrors)
+              if ($parseErrors) { throw "$($f.Name) : $($parseErrors[0].Message)" }
+              $attr = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AttributeAst] -and $n.TypeName.Name -eq 'MaesterTest' }, $true)) | Select-Object -First 1
+              if (-not $attr) { throw "$($f.Name) : pas d'attribut MaesterTest." }
+              $named = @{}
+              foreach ($a in $attr.NamedArguments) { $named[$a.ArgumentName] = $a.Argument }
+              $controls = @(if ($named['Control']) { $named['Control'].FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { [string]$_.Value } })
+              [pscustomobject]@{ File = $f.Name; Id = [string]$named['Id'].Value; Controls = @($controls | Where-Object { $_ -like 'anssi-recyf:*' } | ForEach-Object { $_ -replace '^anssi-recyf:', '' }); Other = @($controls | Where-Object { $_ -notlike 'anssi-recyf:*' }) }
+          })
+          foreach ($p in $parsed) {
+              if ("Test.$($p.Id).ps1" -ne $p.File) { throw "$($p.File) déclare l'ID $($p.Id)." }
+              if ($p.Other) { throw "$($p.Id) nomme un autre référentiel : $($p.Other -join ', ')" }
+              if (-not (Test-Path "tests/Test.$($p.Id).md")) { throw "$($p.Id) n'a pas de page." }
+          }
+          $duplicates = @($parsed | Group-Object Id | Where-Object Count -gt 1 | ForEach-Object Name)
+          if ($duplicates) { throw "ID de test employés deux fois : $($duplicates -join ', ')" }
+          $cited = @($parsed | ForEach-Object { $_.Controls }) | Sort-Object -Unique
+          $entries = $ids.Count
+          $organisational = $organisationalIds.Count
+          $outsideCount = $outsideIds.Count
+          $tested = @($cited | Where-Object { $_ -in $ids }).Count
+          $untestedIds = @($ids | Where-Object { $_ -notin $cited })
+          "Référentiel : $entries mesures, $organisational organisationnelles, $outsideCount hors de l'environnement Microsoft ; $tested avec un test ; $($tests.Count) tests."
+          if ($entries -gt 300) { throw "Le référentiel liste $entries mesures, au-delà des 300 que Get-MtResultFramework montre sur une page de couverture." }
+          $outside = @($cited | Where-Object { $_ -notin $ids })
+          if ($outside) { throw "Mesures nommées par des tests mais absentes du référentiel : $($outside -join ', ')" }
+          $organisationalTested = @(@($organisationalIds) + @($outsideIds) | Where-Object { $_ -in $cited })
+          if ($organisationalTested) { throw "Mesures organisationnelles, ou hors de l'environnement Microsoft, qui ont un test : $($organisationalTested -join ', ')" }
+          $manifest = Get-Content maester-pack.json -Raw | ConvertFrom-Json
+          $guide = Get-Content maester-pack.guide.json -Raw | ConvertFrom-Json
+          $readme = Get-Content README.md -Raw
+          $notes = @($guide.Run.Notes) -join ' '
+          $checks = @(
+              @{ Where = 'Description de maester-pack.json'; Text = $manifest.Description; Pattern = '(\d+)\s+des\s+(\d+)\s+mesures\s+ont\s+un\s+test'; Expected = @($tested, $entries) }
+              @{ Where = 'Résumé du guide'; Text = $guide.Summary; Pattern = '(\d+)\s+des\s+(\d+)\s+mesures\s+ont\s+un\s+test'; Expected = @($tested, $entries); Optional = $true }
+              @{ Where = 'Notes d''exécution du guide, référentiel'; Text = $notes; Pattern = 'liste\s+les\s+(\d+)\s+mesures'; Expected = @($entries) }
+              @{ Where = 'Notes d''exécution du guide, mesures organisationnelles'; Text = $notes; Pattern = 'les\s+(\d+)\s+que\s+seules\s+des\s+mesures\s+organisationnelles'; Expected = @($organisational) }
+              @{ Where = 'Notes d''exécution du guide, hors de l''environnement Microsoft'; Text = $notes; Pattern = 'les\s+(\d+)\s+qui\s+sont\s+hors\s+de\s+l''environnement\s+Microsoft'; Expected = @($outsideCount) }
+              @{ Where = 'README, premier paragraphe'; Text = $readme; Pattern = 'liste\s+les\s+(\d+)\s+mesures\s+des\s+20\s+objectifs'; Expected = @($entries) }
+              @{ Where = 'README, Ce que ce pack ne couvre pas'; Text = $readme; Pattern = 'Sur\s+ses\s+(\d+)\s+mesures,\s+(\d+)\s+sont\s+de\s+celles\s+qu''un\s+environnement\s+Microsoft\s+peut\s+montrer,\s+et\s+(\d+)\s+d''entre\s+elles\s+ont\s+un\s+test'; Expected = @($entries, ($entries - $organisational - $outsideCount), $tested) }
+              @{ Where = 'README, Fonctionnement du pack'; Text = $readme; Pattern = '`tests/frameworks/anssi-recyf\.json`\s+liste\s+les\s+(\d+)\s+mesures'; Expected = @($entries) }
+              @{ Where = 'README, Fonctionnement du pack, mesures organisationnelles'; Text = $readme; Pattern = 'Les\s+(\d+)\s+mesures\s+que\s+seules\s+des\s+mesures\s+organisationnelles'; Expected = @($organisational) }
+              @{ Where = 'README, Fonctionnement du pack, hors de l''environnement Microsoft'; Text = $readme; Pattern = 'les\s+(\d+)\s+qui\s+sont\s+hors\s+de\s+l''environnement\s+Microsoft'; Expected = @($outsideCount) }
+              @{ Where = 'README, Mesures sans test'; Text = $readme; Pattern = 'Les\s+(\d+)\s+mesures\s+qu''aucun\s+test\s+ne\s+vérifie'; Expected = @($untestedIds.Count) }
+              @{ Where = 'README, Dans le rapport'; Text = $readme; Pattern = 'une\s+page\s+avec\s+les\s+(\d+)\s+mesures\s+du\s+référentiel'; Expected = @($entries) }
+          )
+          $problems = @(foreach ($c in $checks) {
+              $m = [regex]::Match([string]$c.Text, $c.Pattern)
+              if (-not $m.Success) {
+                  if ($c.Optional) { Write-Host "$($c.Where) : ne cite aucun nombre." } else { "$($c.Where) : la phrase qui porte les nombres est introuvable ; mettez cette vérification à jour." }
+                  continue
+              }
+              $found = @(1..($m.Groups.Count - 1) | ForEach-Object { [int]$m.Groups[$_].Value })
+              if (($found -join ',') -ne ($c.Expected -join ',')) { "$($c.Where) : dit $($found -join ' et '), les fichiers donnent $($c.Expected -join ' et ')." }
+          })
+          # La table des mesures sans test liste exactement les mesures qu'aucun test ne nomme.
+          $section = [regex]::Match($readme, '(?s)## Mesures sans test\s.*?(?=\n## )').Value
+          $rows = @([regex]::Matches($section, '(?m)^\|\s*(\d+\.[0-9A-Z.]+-(?:EI/EE|EE))\s*\|') | ForEach-Object { $_.Groups[1].Value })
+          $missing = @($untestedIds | Where-Object { $_ -notin $rows })
+          $extra = @($rows | Where-Object { $_ -notin $untestedIds })
+          if ($missing) { $problems += "README, Mesures sans test : pas de ligne pour $($missing -join ', ')." }
+          if ($extra) { $problems += "README, Mesures sans test : une ligne pour $($extra -join ', '), qu'un test nomme ou que le référentiel ne liste pas." }
+          if ($problems) { $problems; throw 'Les nombres des textes ne correspondent pas aux fichiers.' }
+          'Les nombres correspondent.'
+
+      - name: Classement, réglages, tables et journal des modifications
+        shell: pwsh
+        run: |
+          $fw = Get-Content tests/frameworks/anssi-recyf.json -Raw | ConvertFrom-Json
+          $requirements = @($fw.Requirements)
+          $classification = Get-Content .github/anssi-recyf.classification.json -Raw | ConvertFrom-Json -AsHashtable
+          $readme = Get-Content README.md -Raw
+          $manifest = Get-Content maester-pack.json -Raw | ConvertFrom-Json
+          $guide = Get-Content maester-pack.guide.json -Raw | ConvertFrom-Json
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $problems = [System.Collections.Generic.List[string]]::new()
+          $tests = @(Get-ChildItem tests -Filter 'Test.MP.RECYF.*.ps1')
+          $parsed = @(foreach ($f in $tests) {
+              $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+              $attr = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AttributeAst] -and $n.TypeName.Name -eq 'MaesterTest' }, $true)) | Select-Object -First 1
+              $named = @{}
+              foreach ($a in $attr.NamedArguments) { $named[$a.ArgumentName] = $a.Argument }
+              $controls = @($named['Control'].FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { ([string]$_.Value) -replace '^[^:]+:', '' })
+              # Les réglages du pack (Recyf.Cle) que lisent ses paramètres, avec leurs bornes ; les réglages de Maester sont laissés de côté.
+              $settings = @(foreach ($p in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ParameterAst] }, $true)) {
+                  $name = $null; $bounds = $null
+                  foreach ($pa in $p.Attributes) {
+                      if ($pa.TypeName.Name -eq 'MaesterParameter') { $name = [string]($pa.NamedArguments | Where-Object ArgumentName -eq 'Setting').Argument.Value }
+                      if ($pa.TypeName.Name -eq 'ValidateRange') { $bounds = @($pa.PositionalArguments | ForEach-Object { [int]$_.Value }) }
+                  }
+                  if ($name -like 'Recyf.*') { [pscustomobject]@{ Name = $name; Range = $bounds } }
+              })
+              [pscustomobject]@{ Id = [string]$named['Id'].Value; Controls = $controls; Settings = $settings }
+          })
+          $cited = @($parsed | ForEach-Object { $_.Controls }) | Sort-Object -Unique
+          # Classement : une nature par mesure, d'accord avec le titre du référentiel et la table des mesures sans test.
+          $ids = @($requirements | ForEach-Object { [string]$_.Id })
+          foreach ($id in $ids) { if (-not $classification.ContainsKey($id)) { $problems.Add("Classement : pas de nature pour $id.") } }
+          foreach ($id in $classification.Keys) { if ($id -notin $ids) { $problems.Add("Classement : $id n'est pas dans le référentiel.") } }
+          $section = [regex]::Match($readme, '(?s)## Mesures sans test\s.*?(?=\n## )').Value
+          $category = @{ O = 'Organisationnel :'; H = 'Hors de l''environnement Microsoft :'; T = 'Technique, pas encore testé.'; M = 'Mixte, pas encore testé.' }
+          $progress = @{ T = 'Technique, test en cours.'; M = 'Mixte, test en cours.' }
+          foreach ($r in $requirements) {
+              $nature = $classification[[string]$r.Id]
+              $title = if ($r.PSObject.Properties['Title']) { [string]$r.Title } else { '' }
+              if ($nature -eq 'O' -and $title -notlike 'Organisationnel :*') { $problems.Add("$($r.Id) : organisationnelle, sans le titre organisationnel.") }
+              if ($nature -eq 'H' -and $title -notlike 'Hors de l''environnement Microsoft :*') { $problems.Add("$($r.Id) : hors de l'environnement Microsoft, sans ce titre.") }
+              if ($nature -in 'T', 'M' -and $title) { $problems.Add("$($r.Id) : technique ou mixte, avec un titre.") }
+              if ($nature -in 'O', 'H' -and $r.Id -in $cited) { $problems.Add("$($r.Id) : a un test, mais sa nature est $nature.") }
+              if ($r.Id -notin $cited) {
+                  $row = [regex]::Match($section, '(?m)^\|\s*' + [regex]::Escape([string]$r.Id) + '\s*\|[^|]*\|\s*([^|]*)\|').Groups[1].Value
+                  if (-not ($row.StartsWith($category[$nature]) -or ($nature -in @('T', 'M') -and $row.StartsWith($progress[$nature])))) { $problems.Add("README, Mesures sans test, $($r.Id) : la catégorie ne dit pas $nature.") }
+              }
+          }
+          # Réglages : les bornes de chaque test, le manifeste, le README et le guide s'accordent.
+          foreach ($t in $parsed) {
+              foreach ($s in $t.Settings) {
+                  if (-not $manifest.Settings.PSObject.Properties[$s.Name]) { $problems.Add("$($t.Id) : $($s.Name) n'est pas dans maester-pack.json."); continue }
+                  $row = [regex]::Match($readme, '(?m)^\|\s*`' + [regex]::Escape($s.Name) + '`\s*\|.*\|\s*([^|]+?)\s*\|\s*$').Groups[1].Value
+                  $option = [string](@($guide.Run.Options) | Where-Object Name -eq $s.Name | Select-Object -First 1).Text
+                  if (-not $option) { $problems.Add("Guide, options : pas d'option pour $($s.Name).") }
+                  if ($s.Range) {
+                      $want = "$($s.Range[0]) à $($s.Range[1])"
+                      if ($row -ne $want) { $problems.Add("README, Réglages, $($s.Name) : dit '$row', le test donne $want.") }
+                      if ($option -notmatch ('de\s+' + $s.Range[0] + '\s+à\s+' + $s.Range[1] + '\b')) { $problems.Add("Guide, options, $($s.Name) : les bornes ne sont pas $want.") }
+                      if ([string]$manifest.Settings.($s.Name).Description -notmatch ('de\s+' + $s.Range[0] + '\s+à\s+' + $s.Range[1] + '\b')) { $problems.Add("maester-pack.json, $($s.Name) : les bornes ne sont pas $want.") }
+                  } elseif (-not $row) { $problems.Add("README, Réglages : pas de ligne pour $($s.Name).") }
+              }
+          }
+          # Chaque test a une ligne sous Vérification, une sous Autorisations et une section sous Contrôles rattachés.
+          $verification = [regex]::Match($readme, '(?s)## Vérification\s.*?(?=\n## )').Value
+          $permissions = [regex]::Match($readme, '(?s)## Autorisations\s.*?(?=\n## )').Value
+          foreach ($t in $parsed) {
+              if ($verification -notmatch ('(?m)^\|\s*`' + [regex]::Escape($t.Id) + '`')) { $problems.Add("README, Vérification : pas de ligne pour $($t.Id).") }
+              if ($permissions -notmatch [regex]::Escape('`' + $t.Id + '`')) { $problems.Add("README, Autorisations : pas de ligne pour $($t.Id).") }
+              $heading = '(?m)^### ' + [regex]::Escape($t.Id) + ' · ' + [regex]::Escape(($t.Controls -join ', ')) + ' · (direct|partiel)(, interprétation)?\s*$'
+              if ($readme -notmatch $heading) { $problems.Add("README, Contrôles rattachés : pas de titre pour $($t.Id) avec ses mesures et la force du lien.") }
+          }
+          # Les nombres de la dernière version du journal des modifications.
+          $latest = [regex]::Match($changelog, '(?s)\n## \d+\.\d+\.\d+.*?(?=\n## |\z)').Value
+          $m = [regex]::Match($latest, '(\d+)\s+des\s+(\d+)\s+mesures\s+du\s+ReCyF\s+v2\.5\s+ont\s+un\s+test')
+          $tested = @($cited | Where-Object { $_ -in $ids }).Count
+          if (-not $m.Success) { $problems.Add('CHANGELOG : la phrase qui porte les nombres est introuvable ; mettez cette vérification à jour.') }
+          elseif (([int]$m.Groups[1].Value) -ne $tested -or ([int]$m.Groups[2].Value) -ne $ids.Count) { $problems.Add("CHANGELOG : dit $($m.Groups[1].Value) des $($m.Groups[2].Value), les fichiers donnent $tested des $($ids.Count).") }
+          if ($problems) { $problems; throw 'Le classement, les réglages ou les tables ne correspondent pas aux fichiers.' }
+          'Le classement, les réglages et les tables correspondent.'

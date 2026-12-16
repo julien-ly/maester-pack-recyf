@@ -6,18 +6,36 @@
     .DESCRIPTION
     Les fonctions des contrôles livrés avec Maester ne sont pas exportées : un test de pack ne peut pas en appeler
     une. Pour réutiliser un contrôle intégré, Maester prévoit Invoke-MtTest -Id : le moteur exécute le contrôle avec
-    la configuration de l'exécution en cours, réglages compris, et renvoie sa ligne de résultat.
+    la configuration de l'exécution en cours, réglages compris, comme EmergencyAccessAccounts, et renvoie sa ligne de
+    résultat.
 
-    Ce helper exécute dans l'ordre chaque contrôle nommé dans -Id et les exige tous. La première règle qui
-    s'applique donne le résultat du test appelant : il échoue quand un contrôle a échoué ; il se termine en erreur
-    quand un contrôle s'est terminé en erreur ou n'a renvoyé aucune ligne de résultat, comme quand cette version de
-    Maester ne l'a pas ; il est ignoré quand un contrôle n'a pas rendu de verdict (Skipped, NotRun), pour qu'une
-    licence ou une connexion manquante ne soit jamais lue comme un échec ; il demande une investigation quand un
-    contrôle la demande ; sinon il réussit. Le texte du résultat, la raison de l'abandon ou le message d'erreur
-    donne le résultat de chaque contrôle.
+    Ce helper exécute dans l'ordre chaque contrôle nommé dans -Id et les exige tous. Avant d'exécuter un contrôle, il
+    le cherche avec Get-MtTest : un contrôle que le Maester installé n'a pas, ou qui ne prend pas un paramètre passé
+    dans -Parameter, n'est pas exécuté et compte comme n'ayant pas rendu de verdict, avec la version de Maester dans
+    la raison, comme quand une version suivante de Maester le renomme ou le retire. Un contrôle qui se termine en
+    erreur parce que l'accès a été refusé (401, 403) compte de la même façon. Le code d'état vient du premier
+    enregistrement d'erreur de la ligne de résultat, lu par Get-MtRecyfHttpStatus ; le texte de la raison et de
+    l'erreur ne décide que quand aucun code n'est lu, comme pour un contrôle qui rapporte lui-même son erreur. Toute
+    autre erreur, comme une limitation (429) ou une erreur du service (5xx), termine le test appelant en erreur :
+    aucune ne devient un verdict. Seules les lignes qui portent l'identifiant du contrôle nommé comptent : aucune, ou
+    plusieurs aux résultats différents, terminent le test appelant en erreur, avec le nombre de lignes.
 
-    Même logique qu'Invoke-MtNis2BuiltInCheck dans le pack julien-ly.nis2-ir v0.1.1 : seuls le nom, les
-    commentaires et les textes diffèrent.
+    La première règle qui s'applique donne le résultat du test appelant : il échoue quand un contrôle a échoué ; il se
+    termine en erreur quand un contrôle s'est terminé en erreur pour une autre raison qu'un refus, ou n'a pas rendu de
+    ligne qui compte ; il est ignoré quand un contrôle n'a pas rendu de verdict (Skipped, NotRun, ou les cas
+    ci-dessus), pour qu'une licence, une permission ou une connexion manquante ne soit jamais lue comme un échec ; il
+    demande une investigation quand un contrôle la demande ; sinon il réussit. Le texte du résultat, la raison de
+    l'abandon ou le message d'erreur donne le résultat de chaque contrôle, en français : réussi, échoué, à investiguer,
+    ignoré, non exécuté ou erreur.
+
+    Le texte du résultat commence par la lecture, puis une phrase sur ce que l'exécution ne lit pas : les identités
+    hors du tenant Microsoft Entra, ou, quand les contrôles sont des contrôles Active Directory (AD-*), tout ce qui
+    est hors du domaine, ou la phrase que le test appelant passe dans -Scope. Un test n'exécute que des contrôles
+    d'une seule sorte.
+
+    Part de la logique d'Invoke-MtNis2BuiltInCheck dans le pack julien-ly.nis2-ir v0.3.0, dont il diffère sur deux
+    points : un refus d'accès se lit sur le code d'état de l'erreur quand le contrôle le transmet, et seules les lignes
+    du contrôle nommé comptent. Le nom, les commentaires et les textes diffèrent aussi.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -32,37 +50,104 @@
 
         # Les valeurs des paramètres du contrôle, comme @{ MaximumInactiveDays = 90 }. Avec un seul contrôle seulement.
         [Parameter()]
-        [hashtable] $Parameter
+        [hashtable] $Parameter,
+
+        # Une phrase sur ce que l'exécution ne lit pas, à la place de la phrase sur les identités. Refusée avec les contrôles Active Directory, qui ont la leur.
+        [Parameter()]
+        [string] $Scope
     )
 
     if ($Parameter -and $Id.Count -ne 1) { throw 'Invoke-MtRecyfBuiltInCheck n''accepte -Parameter qu''avec un seul contrôle.' }
 
+    # Ce que l'exécution ne lit pas, dit une fois après la lecture. Les contrôles Active Directory lisent un domaine.
+    $adChecks = @($Id | Where-Object { $_ -like 'AD-*' }).Count
+    if ($adChecks -and $adChecks -ne $Id.Count) { throw 'Invoke-MtRecyfBuiltInCheck prend les contrôles Active Directory et les autres dans des tests séparés.' }
+    if ($adChecks -and $Scope) { throw 'Invoke-MtRecyfBuiltInCheck n''accepte pas -Scope avec les contrôles Active Directory : leur phrase sur le domaine s''applique.' }
+    $scope = if ($adChecks) {
+        'Seul ce domaine Active Directory est lu : les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.'
+    } elseif ($Scope) {
+        $Scope
+    } else {
+        'Les identités et les connexions hors de ce tenant Microsoft Entra, comme les comptes d''un autre fournisseur d''identité ou d''un autre annuaire, ne sont pas lues.'
+    }
+
     $verdicts = @('Passed', 'Failed', 'Investigate')
+    # Les résultats de Maester, en français dans le texte.
+    $french = @{ Passed = 'réussi'; Failed = 'échoué'; Investigate = 'à investiguer'; Skipped = 'ignoré'; NotRun = 'non exécuté'; Error = 'erreur' }
+    $maester = Get-Module -Name Maester | Sort-Object Version -Descending | Select-Object -First 1
+    $version = if ($maester) { [string]$maester.Version } else { 'inconnue' }
     $checks = @(foreach ($checkId in $Id) {
+            # Un contrôle que cette version de Maester n'a pas, ou qui ne prend pas le paramètre qu'on lui passe, n'est
+            # pas exécuté : le test est ignoré avec la raison, jamais en échec ni en erreur.
+            $known = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId }) | Select-Object -First 1
+            $missing = if (-not $known) {
+                "le Maester installé ($version) ne l'a pas"
+            } elseif ($Parameter -and $known.PSObject.Properties['Parameters']) {
+                $names = @($known.Parameters | ForEach-Object { [string]$_.Name })
+                $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
+                if ($absent) { "dans le Maester installé ($version), il ne prend pas le paramètre $($absent -join ', ')" }
+            }
+            if ($missing) {
+                [pscustomobject]@{
+                    Id     = $checkId
+                    Result = 'NotRun'
+                    Said   = $french['NotRun']
+                    Line   = "Le contrôle intégré $checkId n'a pas été exécuté : $missing."
+                    Body   = "Non exécuté : $missing."
+                }
+                continue
+            }
             $run = @{ Id = $checkId }
             if ($Parameter) { $run.Parameter = $Parameter }
-            # Un contrôle que cette version de Maester n'a pas : Invoke-MtTest écrit une erreur et ne renvoie aucune
-            # ligne. L'erreur est interceptée quelle que soit la préférence d'erreur, et le test se termine en erreur
-            # avec la raison ci-dessous.
+            # Invoke-MtTest peut écrire une erreur sans renvoyer de ligne, par exemple quand le moteur ne peut pas
+            # exécuter le contrôle : l'erreur est interceptée quelle que soit la préférence d'erreur, et le test se
+            # termine en erreur avec la raison ci-dessous. Seules les lignes qui portent l'identifiant du contrôle nommé
+            # comptent : aucune, ou plusieurs aux résultats différents, terminent le test en erreur, avec leur nombre.
             $row = $null
             $problem = $null
+            $caught = $null
             $mtErrors = $null
             try {
-                $row = @(Invoke-MtTest @run -ErrorVariable mtErrors) | Select-Object -First 1
+                $rows = @(Invoke-MtTest @run -ErrorVariable mtErrors)
+                $exact = @($rows | Where-Object { [string]$_.Id -eq $checkId })
+                $results = @($exact | ForEach-Object { [string]$_.Result } | Sort-Object -Unique)
+                if ($exact.Count -ge 1 -and $results.Count -eq 1) { $row = $exact[0] }
+                elseif ($exact.Count -gt 1) { $problem = "Invoke-MtTest a renvoyé $($exact.Count) lignes avec l'identifiant $checkId, aux résultats différents ($($results -join ', '))." }
+                elseif ($rows.Count -gt 0) { $problem = "Invoke-MtTest a renvoyé $(if ($rows.Count -eq 1) { '1 ligne' } else { "$($rows.Count) lignes" }), aucune avec l'identifiant $checkId." }
             } catch {
+                $caught = $_
                 $problem = [string]$_.Exception.Message
             }
             if (-not $row -and -not $problem -and $mtErrors) { $problem = [string]$mtErrors[0].Exception.Message }
             $result = if ($row) { [string]$row.Result } else { 'Error' }
-            $reason = if ($row -and $row.ReasonDetail) { [string]$row.ReasonDetail } elseif ($row) { $result } elseif ($problem) { "Invoke-MtTest n'a renvoyé aucune ligne de résultat : $problem" } else { 'Invoke-MtTest n''a renvoyé aucune ligne de résultat : cette version de Maester n''a peut-être pas ce contrôle.' }
+            $errorText = if ($row -and $row.PSObject.Properties['ErrorRecord'] -and $row.ErrorRecord) { [string]$row.ErrorRecord } else { '' }
+            $reason = if ($row -and $row.ReasonDetail) { [string]$row.ReasonDetail } elseif ($row) { if ($french.ContainsKey($result)) { $french[$result] } else { $result } } elseif ($problem) { "Invoke-MtTest n'a renvoyé aucune ligne qui compte : $problem" } else { 'Invoke-MtTest n''a renvoyé aucune ligne de résultat : cette version de Maester n''a peut-être pas ce contrôle.' }
+            # Un accès refusé est une permission manquante, pas une faute du contrôle : le test est ignoré avec la raison.
+            # Le code d'état vient du premier enregistrement d'erreur de la ligne, ou de l'erreur interceptée ; le texte ne
+            # décide que quand aucun code n'est lu.
+            $record = if ($row -and $row.PSObject.Properties['ErrorRecord'] -and $row.ErrorRecord) { $row.ErrorRecord } elseif ($caught) { $caught } elseif ($mtErrors) { $mtErrors } else { $null }
+            $status = Get-MtRecyfHttpStatus -ErrorRecord $record
+            $denied = if ($status -gt 0) { $status -in 401, 403 } else { ("$reason $errorText") -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|Access is denied' }
+            if ($result -eq 'Error' -and $denied) {
+                [pscustomobject]@{
+                    Id     = $checkId
+                    Result = 'NotRun'
+                    Said   = $french['NotRun']
+                    Line   = "Le contrôle intégré $checkId n'a pas pu lire ce dont il a besoin, l'accès a été refusé : $reason La section Autorisations du README du pack donne ce que demande ce test."
+                    Body   = "Pas de verdict, l'accès a été refusé : $(Get-MtSafeMarkdown -Text $reason) La section Autorisations du README du pack donne ce que demande ce test."
+                }
+                continue
+            }
             $text = if ($row -and $row.ResultDetail -and $row.ResultDetail.TestResult) { [string]$row.ResultDetail.TestResult } else { '' }
+            $said = if ($french.ContainsKey($result)) { $french[$result] } else { $result }
             [pscustomobject]@{
                 Id     = $checkId
                 Result = $result
+                Said   = $said
                 # Une phrase pour une raison d'abandon ou un message d'erreur.
-                Line   = if ($result -in $verdicts) { "Le contrôle intégré $($checkId) : $result." } elseif ($result -eq 'Error') { "Le contrôle intégré $checkId s'est terminé en erreur : $reason" } else { "Le contrôle intégré $checkId n'a pas rendu de verdict ($result) : $reason" }
+                Line   = if ($result -in $verdicts) { "Le contrôle intégré $($checkId) : $said." } elseif ($result -eq 'Error') { "Le contrôle intégré $checkId s'est terminé en erreur : $reason" } else { "Le contrôle intégré $checkId n'a pas rendu de verdict ($said) : $reason" }
                 # Ce que le texte du résultat montre pour le contrôle : un message d'erreur est échappé, une raison d'abandon garde les liens de Maester.
-                Body   = if ($result -in $verdicts) { $text } elseif ($result -eq 'Error') { "Terminé en erreur : $(Get-MtSafeMarkdown -Text $reason)" } else { "Pas de verdict ($result) : $reason" }
+                Body   = if ($result -in $verdicts) { $text } elseif ($result -eq 'Error') { "Terminé en erreur : $(Get-MtSafeMarkdown -Text $reason)" } else { "Pas de verdict ($said) : $reason" }
             }
         })
 
@@ -78,12 +163,12 @@
     }
 
     # Une lecture dit ce qu'une réussite étaye ; quand l'exécution n'est pas une réussite, le texte le dit avant les résultats.
-    $lead = if ($failed -or $investigate) { "$Reading Cette exécution n'est pas une réussite : lisez les résultats des contrôles ci-dessous." } else { $Reading }
+    $lead = if ($failed -or $investigate) { "$Reading $scope Cette exécution n'est pas une réussite : lisez les résultats des contrôles ci-dessous." } else { "$Reading $scope" }
 
     if ($checks.Count -eq 1) {
-        $text = "Contrôle intégré **$($checks[0].Id)** : $($checks[0].Result). $lead`n`n$($checks[0].Body)"
+        $text = "Contrôle intégré **$($checks[0].Id)** : $($checks[0].Said). $lead`n`n$($checks[0].Body)"
     } else {
-        $summary = @($checks | ForEach-Object { "**$($_.Id)** $($_.Result)" }) -join ', '
+        $summary = @($checks | ForEach-Object { "**$($_.Id)** $($_.Said)" }) -join ', '
         $sections = @($checks | ForEach-Object { "#### $($_.Id)`n`n$($_.Body)" }) -join "`n`n"
         $text = "Contrôles intégrés : $summary. $lead`n`n$sections"
     }

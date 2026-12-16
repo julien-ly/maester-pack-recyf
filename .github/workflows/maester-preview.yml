@@ -1,0 +1,43 @@
+name: Préversion de Maester
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    env:
+      MAESTER_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer la dernière préversion de Maester
+        shell: pwsh
+        run: |
+          Install-Module Maester -AllowPrerelease -Scope CurrentUser -Force
+          $m = Get-Module Maester -ListAvailable | Sort-Object Version -Descending | Select-Object -First 1
+          'Maester {0} {1}' -f $m.Version, $m.PrivateData.PSData.Prerelease
+
+      - name: Test-MtPack sur la préversion
+        id: preview
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $t = Test-MtPack -Path .
+          '{0} | risque {1} | {2} erreurs, {3} avertissements, {4} constats | {5}' -f $t.IsValid, $t.Risk, @($t.Errors).Count, @($t.Warnings).Count, @($t.Findings).Count, $t.Digest
+          @($t.Errors) + @($t.Warnings) + @($t.Findings) | Where-Object { $_ } | Format-List | Out-String -Width 200
+          if (-not $t.IsValid -or $t.Risk -ne 'Low') { throw 'Avec la dernière préversion de Maester, le pack n''est pas valide avec un risque Low.' }
+
+      - name: Signaler sans faire échouer l'exécution
+        if: steps.preview.outcome == 'failure'
+        shell: pwsh
+        run: |
+          '::warning::La dernière préversion de Maester ne trouve pas le pack valide avec un risque Low : voir l''étape Test-MtPack sur la préversion.'
+          '### La dernière préversion de Maester ne trouve pas le pack valide avec un risque Low' | Out-File $env:GITHUB_STEP_SUMMARY -Append

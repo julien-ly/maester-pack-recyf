@@ -2,7 +2,7 @@ La mesure 10.C.2-EI/EE du ReCyF v2.5 de l'ANSSI dit :
 
 > « Pour chaque utilisateur ou chaque processus automatique, l’entité n'attribue les droits d'accès qu’aux seules ressources nécessaires à la réalisation des activités et services de l’entité ou au maintien en condition opérationnelle ou de sécurité. »
 
-Elle vise les entités importantes et les entités essentielles. Elle a deux autres tests dans ce pack : `MP.RECYF.1009` pour l'inscription d'applications, `MP.RECYF.1010` pour le consentement des utilisateurs aux applications.
+Elle vise les entités importantes et les entités essentielles. Elle a quatre autres tests dans ce pack : `MP.RECYF.1009` pour l'inscription d'applications, `MP.RECYF.1010` pour le consentement des utilisateurs aux applications, `MP.RECYF.1030` pour les pipelines d'Azure DevOps et `MP.RECYF.1031` pour les permissions de base de l'organisation GitHub.
 
 Ce test exécute le contrôle intégré [CISA.MS.AAD.8.1](https://maester.dev/docs/tests/CISA.MS.AAD.8.1) et rapporte son verdict. Ce contrôle lit le réglage d'accès des invités de Microsoft Entra ID. Il réussit quand les invités ont un accès limité aux propriétés et aux appartenances des objets de l'annuaire, la valeur par défaut, ou un accès restreint à leurs propres objets.
 

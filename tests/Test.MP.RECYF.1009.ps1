@@ -9,7 +9,7 @@
     utilisateurs de Microsoft Entra ID et réussit quand les utilisateurs ne peuvent pas inscrire d'applications :
     seuls ceux dont un rôle le permet, comme Application Developer, le peuvent. Une réussite étaye 10.C.2-EI/EE pour
     un droit que Microsoft Entra ID donne par défaut aux utilisateurs membres. Elle ne lit ni qui tient un rôle qui
-    permet d'inscrire des applications, ni le réglage distinct des blueprints d'identité d'agent.
+    donne le droit d'inscrire des applications, ni le réglage distinct des blueprints d'identité d'agent.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf

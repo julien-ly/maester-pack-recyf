@@ -11,7 +11,7 @@
     de Privileged Identity Management des rôles Global Administrator et Privileged Role Administrator, et
     réussissent quand l'activation du rôle demande une approbation et qu'au moins un approbateur, utilisateur ou
     groupe, est désigné ; ils ne lisent pas qui appartient à un groupe. Un contrôle en échec fait échouer le test,
-    même quand l'autre ne rend pas de verdict. Lecture du rattachement : une activation ajoute le rôle au compte
+    même quand l'autre ne rend pas de verdict. Interprétation : une activation ajoute le rôle au compte
     pour une durée, donc modifie ses droits, et l'approbation est la vérification que demande la mesure. Une
     réussite étaye 11.A.7-EE pour l'activation de ces deux rôles. Les contrôles lisent les réglages, pas les
     activations, et une affectation active n'a pas besoin d'activation.
