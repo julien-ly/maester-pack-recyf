@@ -153,6 +153,7 @@
       }
     ],
     "Notes": [
+      "Pour MP.RECYF.1001, 1004, 1012 et 1038, le pack vérifie la version CIS v7 et la fonction avant de retenir un résultat. Le test est ignoré si la correspondance a changé ou reste incertaine. Sans stratégie antimalware active, la vérification de quarantaine de 1026 est ignorée.",
       "Le ReCyF ne fixe pas ces valeurs : le pack n'en a pas par défaut. Déclarez les vôtres dans les GlobalSettings de maester-config.json (voir le README). Un test sans sa valeur est ignoré, et sa raison nomme le réglage. Une valeur que le manifeste n'admet pas (catégorie, version de TLS, redondance) ou un nombre non entier arrête l'exécution ; une valeur hors des bornes termine le test en erreur.",
       "Deux durées viennent du texte, sans réglage : la revue « au moins annuellement » de 10.C.4-EI/EE, que MP.RECYF.1032 et 1033 lisent sur l'année écoulée, et le délai d'un an du point vuln_krbtgt de l'ANSSI, que lit MP.RECYF.1036.",
       "Les 7 jours que la mesure 10.A.5-EI/EE donne en exemple sont un délai de désactivation d'un compte devenu inutile, pas un seuil d'inactivité : ne les déclarez pas comme Recyf.JoursInactivite. MP.RECYF.1027 demande une investigation, jamais un échec, et liste un ordinateur activé qui ne s'est jamais connecté, quelle que soit la durée.",

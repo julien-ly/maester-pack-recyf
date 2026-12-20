@@ -12,7 +12,10 @@
     les utilisateurs dans toutes les applications cloud ; CIS.M365.5.1.4.1 quand seuls des utilisateurs ou des
     groupes choisis, ou personne, peuvent joindre des appareils à Microsoft Entra ID ; CIS.M365.5.2.2.10 quand une
     stratégie exige un appareil conforme, ou joint hybride, pour inscrire les informations de sécurité. Une réussite
-    étaye 9.3-EI/EE et 9.4-EE pour les applications cloud de Microsoft. Ce que les stratégies excluent n'est pas lu.
+    étaye 9.3-EI/EE et 9.4-EE pour les applications cloud de Microsoft. Les exclusions d'utilisateurs, de groupes
+    et de types d'invités ou d'utilisateurs externes ne changent pas le verdict. CIS.M365.5.2.2.9 ignore les
+    exclusions d'applications en CIS v7. En CIS v8, il renvoie Investigate si les seules stratégies qui remplissent
+    les autres conditions excluent des applications par identifiant ou par filtre d'exclusion.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf

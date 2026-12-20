@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## 0.3.1
+
+Tous les tests gardent leur identifiant. Comme auparavant, 32 des 152 mesures du ReCyF v2.5 ont un test.
+Le pack demande toujours Maester 3.0 ou plus récent.
+
+- 1026 vérifie lui-même la quarantaine sur toutes les versions. **Correction d'un faux succès**. Sans stratégie
+  antimalware active, cette vérification donne `Skipped`, y compris sur Maester 3.0. L'échec d'un autre contrôle
+  reste prioritaire.
+- 1039 utilise le contrôle des notifications d'alerte s'il existe encore. Sinon, le pack vérifie les mêmes réglages.
+- 1037 vérifie lui-même les ordinateurs hors contrôleurs de domaine si le contrôle distinct a disparu.
+  Les comptes de service gérés restent hors du périmètre. Les résultats distinguent les vérifications du pack.
+- 1001, 1004, 1012 et 1038 exigent la version CIS v7 et la fonction attendues. Si le numéro change de sens en
+  CIS v8, le test est ignoré avec le motif jusqu'à la mise à jour de la correspondance.
+- 1006 et 1024 précisent comment les exclusions d'applications interviennent dans le verdict.
+- Les modifications du contrôle parent Active Directory 1037 ont été vérifiées sur des données simulées. La vérification sur un domaine réel reste à faire.
+
 ## 0.3.0
 
 Trente-sept tests de plus, pour vingt-trois mesures de plus : avec les treize tests de la 0.2.0, 32 des 152 mesures du

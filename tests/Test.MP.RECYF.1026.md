@@ -4,13 +4,13 @@ La mesure 9.7-EI/EE du ReCyF v2.5 de l'ANSSI dit :
 
 Elle vise les entités importantes et les entités essentielles.
 
-Ce test exécute trois contrôles intégrés et les exige tous :
+Le test exige la réussite des deux contrôles intégrés et du contrôle de quarantaine du pack.
 
-- [CIS.M365.2.1.2](https://maester.dev/docs/tests/CIS.M365.2.1.2) réussit quand le filtre des types de pièces jointes courants de la stratégie anti-programme malveillant par défaut est activé et couvre les types de fichiers de la liste du CIS ;
-- [CISA.MS.EXO.10.2](https://maester.dev/docs/tests/CISA.MS.EXO.10.2) réussit quand chaque stratégie anti-programme malveillant activée utilise la stratégie de quarantaine `AdminOnlyAccessPolicy`, donc quand seuls les administrateurs peuvent libérer les messages mis en quarantaine comme logiciels malveillants ; sans stratégie activée, il réussit, n'ayant rien à lire ;
+- [CIS.M365.2.1.2](https://maester.dev/docs/tests/CIS.M365.2.1.2) réussit quand le filtre des types de pièces jointes courants de la stratégie anti-programme malveillant par défaut est activé et couvre les types de fichiers de la liste du CIS.
+- Le pack utilise `Get-MtExoThreatPolicyMalware` sur toutes les versions de Maester. Chaque stratégie antimalware active (`IsEnabled`) doit avoir `QuarantineTag` égal à `AdminOnlyAccessPolicy`. Sans stratégie active, cette vérification est ignorée. Elle porte sur le réglage de la quarantaine. Elle ne vérifie pas les libérations effectives.
 - [CIS.M365.2.1.5](https://maester.dev/docs/tests/CIS.M365.2.1.5) réussit quand Pièces jointes sécurisées pour SharePoint, OneDrive et Microsoft Teams est activé (`EnableATPForSPOTeamsODB`), que Documents sécurisés l'est aussi (`EnableSafeDocs`), et que les utilisateurs ne peuvent pas ouvrir un fichier que Documents sécurisés a signalé (`AllowSafeDocsOpen` à `False`).
 
-Le test échoue dès qu'un contrôle échoue, même si un autre n'a pas rendu de verdict. Sinon, il se termine en erreur quand un contrôle s'est terminé en erreur, et il est ignoré quand un contrôle n'a pas rendu de verdict, avec le résultat de chaque contrôle dans la raison. Pièces jointes sécurisées demande Microsoft Defender for Office 365 Plan 1. Documents sécurisés demande une licence que Defender for Office 365 seul ne donne pas, comme Microsoft 365 E5 ou A5 : sans elle, `CIS.M365.2.1.5` échoue, ce que traite maester365/maester#2839.
+Le test échoue si un contrôle échoue. Sinon, une erreur prime sur une lecture ignorée, par exemple pour un accès refusé. Si la liste des licences est connue, `CIS.M365.2.1.5` exige `ATP_ENTERPRISE` dans Maester 3.0.0 et `SAFEDOCS` depuis la correction #2839. Le contrôle est ignoré si le prérequis manque. Si les licences sont inconnues, Maester tente la vérification.
 
 **Ce qu'une réussite étaye.** Des protections contre les logiciels malveillants sont réglées pour le courrier et pour les fichiers de SharePoint, de OneDrive et de Teams : les types de pièces jointes à risque sont filtrés, seuls les administrateurs libèrent ce qui est mis en quarantaine comme logiciel malveillant, et Pièces jointes sécurisées pour SharePoint, OneDrive et Microsoft Teams et Documents sécurisés sont activés. Pour le filtre des pièces jointes, seule la stratégie anti-programme malveillant par défaut est lue. Les contrôles ne lisent pas l'analyse elle-même : Microsoft documente que la stratégie anti-programme malveillant par défaut s'applique à tous les destinataires et ne peut pas être désactivée, et que Defender for Office 365 n'analyse pas chaque fichier de SharePoint, de OneDrive et de Teams, mais analyse les fichiers de façon asynchrone, après leur dépôt. Les appareils sont lus par `MP.RECYF.1025`. C'est une preuve technique pour 9.7-EI/EE, pour la messagerie et les fichiers de collaboration de Microsoft 365 : les autres sources externes, comme les supports amovibles, ne sont pas lues. Les systèmes et les services hors de ce tenant Microsoft 365 ne sont pas lus.
 
@@ -20,7 +20,7 @@ Le test échoue dès qu'un contrôle échoue, même si un autre n'a pas rendu de
 
 #### Correction
 
-Suivez les corrections de [CIS.M365.2.1.2](https://maester.dev/docs/tests/CIS.M365.2.1.2), [CISA.MS.EXO.10.2](https://maester.dev/docs/tests/CISA.MS.EXO.10.2) et [CIS.M365.2.1.5](https://maester.dev/docs/tests/CIS.M365.2.1.5).
+Dans Microsoft Defender, examinez les [stratégies antimalware](https://security.microsoft.com/antimalwarev2). Pour chacune des stratégies actives, sélectionnez `AdminOnlyAccessPolicy` pour la quarantaine des logiciels malveillants. Pour les autres réglages, suivez les corrections de [CIS.M365.2.1.2](https://maester.dev/docs/tests/CIS.M365.2.1.2) et [CIS.M365.2.1.5](https://maester.dev/docs/tests/CIS.M365.2.1.5).
 
 #### Liens
 

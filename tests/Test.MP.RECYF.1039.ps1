@@ -1,13 +1,13 @@
 ﻿function Test-MtRecyfAlertesMessagerie {
     <#
     .SYNOPSIS
-    Exécute CISA.MS.EXO.16.1 et ORCA.242 comme preuve technique pour la mesure 12.3-EI/EE du ReCyF v2.5 de l'ANSSI.
+    Vérifie les notifications et exécute ORCA.242 pour la mesure 12.3-EI/EE du ReCyF v2.5 de l'ANSSI.
 
     .DESCRIPTION
     La mesure 12.3-EI/EE demande que l'entité définisse et mette en œuvre des mécanismes qui analysent et qualifient
-    les événements remontés et identifient les incidents potentiels ou avérés. CISA.MS.EXO.16.1 lit les stratégies
-    d'alerte de Microsoft Defender for Office 365 et réussit quand celles que nomme la référence de la CISA ont
-    leurs notifications activées ; ORCA.242 réussit quand les alertes de protection qui lancent l'investigation et
+    les événements remontés et identifient les incidents potentiels ou avérés. Le pack utilise CISA.MS.EXO.16.1
+    si ce contrôle existe. Sinon, il compte lui-même les stratégies attendues dont NotificationEnabled est activé,
+    six ou sept avec le Plan 2. ORCA.242 réussit quand les alertes de protection qui lancent l'investigation et
     la réponse automatisées sont actives. Une réussite étaye 12.3-EI/EE pour les menaces de la messagerie : des
     stratégies d'alerte identifient des incidents potentiels et les notifient, et l'investigation automatisée les
     analyse. Ni le traitement des alertes, ni qui les reçoit, ni les autres sources d'événements ne sont lus.
@@ -36,5 +36,11 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CISA.MS.EXO.16.1', 'ORCA.242' -Scope 'Les systèmes et les services hors de ce tenant Microsoft 365 ne sont pas lus.' -Reading 'Une réussite étaye la mesure 12.3-EI/EE pour les menaces de la messagerie : les stratégies d''alerte sont réglées pour notifier, et les alertes qui lancent l''investigation automatisée sont actives.'
+    $alertId = 'CISA.MS.EXO.16.1'
+    $checks = if (Get-MtTest -Id $alertId -ErrorAction Stop | Where-Object { $_.Id -eq $alertId }) {
+        @{ Id = $alertId, 'ORCA.242' }
+    } else {
+        @{ Id = 'ORCA.242'; LocalCheck = Get-MtRecyfExchangeCheck -Check Notifications }
+    }
+    Invoke-MtRecyfBuiltInCheck @checks -Scope 'Les systèmes et les services hors de ce tenant Microsoft 365 ne sont pas lus.' -Reading 'Une réussite étaye la mesure 12.3-EI/EE pour les menaces de la messagerie : les stratégies d''alerte sont réglées pour notifier, et les alertes qui lancent l''investigation automatisée sont actives.'
 }

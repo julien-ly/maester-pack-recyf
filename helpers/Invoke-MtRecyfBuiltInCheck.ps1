@@ -4,6 +4,9 @@
     Exécute des contrôles intégrés de Maester et rapporte leur verdict comme résultat du test du pack qui l'appelle.
 
     .DESCRIPTION
+    Le résultat local compte comme les contrôles intégrés. Une correspondance CIS incertaine empêche la
+    réussite. Le test est ignoré sauf si un autre contrôle échoue, lève une erreur ou demande une investigation.
+
     Les fonctions des contrôles livrés avec Maester ne sont pas exportées : un test de pack ne peut pas en appeler
     une. Pour réutiliser un contrôle intégré, Maester prévoit Invoke-MtTest -Id : le moteur exécute le contrôle avec
     la configuration de l'exécution en cours, réglages compris, comme EmergencyAccessAccounts, et renvoie sa ligne de
@@ -54,7 +57,12 @@
 
         # Une phrase sur ce que l'exécution ne lit pas, à la place de la phrase sur les identités. Refusée avec les contrôles Active Directory, qui ont la leur.
         [Parameter()]
-        [string] $Scope
+        [string] $Scope,
+
+        # Un résultat du pack qui compte comme un contrôle intégré.
+        [Parameter()]
+        [ValidateNotNull()]
+        [pscustomobject] $LocalCheck
     )
 
     if ($Parameter -and $Id.Count -ne 1) { throw 'Invoke-MtRecyfBuiltInCheck n''accepte -Parameter qu''avec un seul contrôle.' }
@@ -76,12 +84,28 @@
     $french = @{ Passed = 'réussi'; Failed = 'échoué'; Investigate = 'à investiguer'; Skipped = 'ignoré'; NotRun = 'non exécuté'; Error = 'erreur' }
     $maester = Get-Module -Name Maester | Sort-Object Version -Descending | Select-Object -First 1
     $version = if ($maester) { [string]$maester.Version } else { 'inconnue' }
+    # Ces numéros CIS existent encore en v8 mais la condition a changé.
+    $v7 = @{
+        'CIS.M365.5.2.2.1' = 'Test-MtCisMfaForAdminRole'
+        'CIS.M365.5.2.2.2' = 'Test-MtCisMfaForEveryUser'
+        'CIS.M365.5.2.2.5' = 'Test-MtCisPhishingResistantMfaForAdmin'
+        'CIS.M365.8.6.1'   = 'Test-MtCisTeamsReportSecurityConcerns'
+    }
+    $mappingUnknown = $false
     $checks = @(foreach ($checkId in $Id) {
             # Un contrôle que cette version de Maester n'a pas, ou qui ne prend pas le paramètre qu'on lui passe, n'est
             # pas exécuté : le test est ignoré avec la raison, jamais en échec ni en erreur.
-            $known = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId }) | Select-Object -First 1
+            $matchesById = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId })
+            $known = if ($matchesById.Count -eq 1) { $matchesById[0] }
             $missing = if (-not $known) {
-                "le Maester installé ($version) ne l'a pas"
+                if ($matchesById.Count -gt 1) { 'plusieurs définitions portent cet identifiant' }
+                else { "le Maester installé ($version) ne l'a pas" }
+            } elseif ($v7.ContainsKey($checkId) -and (
+                    -not $known.IsValid -or $known.Benchmark.Version -ne '7.0.0' -or $known.FunctionName -ne $v7[$checkId] -or
+                    $known.Benchmark.Framework -ne 'cis-m365' -or $known.Benchmark.Requirement -ne $checkId.Substring(9))) {
+                $mappingUnknown = $true
+                if ($known.Benchmark.Version -like '8.*') { 'le contrôle CIS est passé en v8. La correspondance du pack doit être mise à jour' }
+                else { 'le contrôle CIS v7 attendu n''a pas pu être confirmé. Vérifiez la correspondance du pack' }
             } elseif ($Parameter -and $known.PSObject.Properties['Parameters']) {
                 $names = @($known.Parameters | ForEach-Object { [string]$_.Name })
                 $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
@@ -151,13 +175,23 @@
             }
         })
 
+    if ($LocalCheck) {
+        $checks += [pscustomobject]@{
+            Id     = $LocalCheck.Id
+            Result = $LocalCheck.Result
+            Said   = $french[$LocalCheck.Result]
+            Line   = "$($LocalCheck.Id) ($($french[$LocalCheck.Result])). $($LocalCheck.Body)"
+            Body   = $LocalCheck.Body
+        }
+    }
+
     $failed = @($checks | Where-Object { $_.Result -eq 'Failed' }).Count -gt 0
     $errored = @($checks | Where-Object { $_.Result -eq 'Error' }).Count -gt 0
     $open = @($checks | Where-Object { $_.Result -notin $verdicts -and $_.Result -ne 'Error' }).Count -gt 0
     $investigate = @($checks | Where-Object { $_.Result -eq 'Investigate' }).Count -gt 0
 
     if (-not $failed -and $errored) { throw (@($checks | ForEach-Object { $_.Line }) -join ' ') }
-    if (-not $failed -and $open) {
+    if (-not $failed -and $open -and -not ($mappingUnknown -and $investigate)) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason (@($checks | ForEach-Object { $_.Line }) -join ' ')
         return $null
     }
@@ -170,7 +204,8 @@
     } else {
         $summary = @($checks | ForEach-Object { "**$($_.Id)** $($_.Said)" }) -join ', '
         $sections = @($checks | ForEach-Object { "#### $($_.Id)`n`n$($_.Body)" }) -join "`n`n"
-        $text = "Contrôles intégrés : $summary. $lead`n`n$sections"
+        $label = if ($LocalCheck) { 'Contrôles :' } else { 'Contrôles intégrés :' }
+        $text = "$label $summary. $lead`n`n$sections"
     }
 
     if ($failed) {

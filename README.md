@@ -249,6 +249,20 @@ sur la connexion.
 - Les titres, les pages, les raisons et les textes de résultat du pack sont en français. Le rapport de Maester reste
   en anglais, comme le texte que chaque contrôle intégré écrit.
 
+### Maester 3.x et édition du CIS
+
+Les descriptions de 1001, 1004, 1012 et 1038 ci-dessous valent pour CIS Microsoft 365 v7. Avant d'exécuter
+respectivement 5.2.2.2, 5.2.2.1, 5.2.2.5 et 8.6.1, le pack vérifie `Benchmark.Version` et `FunctionName` dans le
+catalogue installé. La v8 réutilise ces numéros. Le test est ignoré (`Skipped`) avec une raison explicite tant que
+la correspondance reste à mettre à jour. Des métadonnées absentes ou incohérentes ne permettent pas non plus de
+conclure. En particulier, le seul réglage Teams ne suffit pas pour conclure sur Outlook. Les vérifications locales
+comptent autant que les contrôles intégrés pour déterminer le résultat du test.
+
+Sur Maester 3.0.0, un anneau affecté seulement par exclusion peut compter dans le résultat natif de 1017. Le pack
+peut alors demander une investigation, même si un autre anneau est correctement affecté. Pour 1048, le pack
+vérifie lui-même les paramètres de diagnostic multiples, car la version 3.0.0 peut valider une catégorie
+désactivée par deux paramètres.
+
 ## Contrôles rattachés
 
 ### MP.RECYF.1001 · 8.3-EE · partiel
@@ -334,10 +348,10 @@ clients d'authentification héritée pour tous les utilisateurs et toutes les ap
 
 **Ce qu'une réussite étaye.** Un prérequis de cette mise en œuvre de la mesure, que son texte n'exige pas en tant que
 tel : les clients d'authentification héritée, qui ne peuvent pas faire d'authentification multifacteur, sont refusés
-à la connexion à Microsoft Entra ID. Le multifacteur lui-même est lu par `MP.RECYF.1001`. Ne sont pas évalués : les
-utilisateurs, groupes, types d'invités ou d'utilisateurs externes et applications que la stratégie exclut. Les
-identités et les connexions hors de ce tenant Microsoft Entra, comme les comptes d'un autre fournisseur d'identité ou
-d'un autre annuaire, ne sont pas lues.
+à la connexion à Microsoft Entra ID. Le multifacteur lui-même est lu par `MP.RECYF.1001`. Les exclusions
+d'utilisateurs, de groupes et de types d'invités ne décident pas du résultat. La v7 ignore les exclusions
+d'applications. En v8, une application exclue ou un filtre d'exclusion avec une règle disqualifie la stratégie.
+Les identités et connexions hors de ce tenant Microsoft Entra ne sont pas lues.
 
 ### MP.RECYF.1007 · 9.3-EI/EE, 9.4-EE · partiel
 
@@ -689,9 +703,10 @@ applications cloud de Microsoft et pour inscrire les informations de sécurité,
 choisit peuvent joindre des appareils : les appareils que l'entité ne gère pas n'y accèdent pas, sauf ceux qu'un
 autre tenant déclare conformes ou joints hybrides quand les paramètres d'accès inter-tenant font confiance à ces
 revendications. Les appareils ne sont rapprochés d'aucune liste d'appareils autorisés. Les contrôles d'accès
-conditionnel ne lisent pas ce que les stratégies excluent, utilisateurs, groupes, invités et, pour une stratégie qui
-vise toutes les applications cloud, applications. Ne sont pas lus non plus : l'accès au réseau de l'entité, ni la
-liste des ressources autorisées de 9.1-EI/EE. C'est une preuve technique pour 9.3-EI/EE et 9.4-EE, pour les
+conditionnel ne jugent pas les exclusions d'utilisateurs et de groupes. En v8, 5.2.2.9 demande une investigation
+si toutes les stratégies par ailleurs valables excluent des applications. Cette évolution ne concerne pas 5.2.2.10.
+L'accès au réseau de l'entité et la liste des ressources autorisées de 9.1-EI/EE ne sont pas lus.
+C'est une preuve technique pour 9.3-EI/EE et 9.4-EE, pour les
 applications cloud de Microsoft. Les identités et les connexions hors de ce tenant Microsoft Entra, comme les comptes
 d'un autre fournisseur d'identité ou d'un autre annuaire, ne sont pas lues.
 
@@ -720,15 +735,12 @@ ne sont pas lus.
 
 ### MP.RECYF.1026 · 9.7-EI/EE · partiel, interprétation
 
-Exécute [`CIS.M365.2.1.2`](https://maester.dev/docs/tests/CIS.M365.2.1.2),
-[`CISA.MS.EXO.10.2`](https://maester.dev/docs/tests/CISA.MS.EXO.10.2) et
-[`CIS.M365.2.1.5`](https://maester.dev/docs/tests/CIS.M365.2.1.5), qui doivent tous réussir.
+Exécute `CIS.M365.2.1.2` et `CIS.M365.2.1.5` et vérifie la quarantaine dans le pack. Les trois doivent réussir.
 
-**Ce que vérifient les contrôles.** `CIS.M365.2.1.2` réussit quand le filtre des types de pièces jointes courants de
-la stratégie anti-programme malveillant par défaut est activé et couvre les types de la liste du CIS ;
-`CISA.MS.EXO.10.2` quand seuls les administrateurs peuvent libérer les messages mis en quarantaine comme logiciels
-malveillants ; `CIS.M365.2.1.5` quand Pièces jointes sécurisées pour SharePoint, OneDrive et Teams et Documents
-sécurisés sont activés.
+**Ce que vérifient les contrôles.** Le filtre de la stratégie antimalware par défaut doit être activé et couvrir
+les extensions de la liste CIS. Chaque stratégie antimalware active doit utiliser `AdminOnlyAccessPolicy`. Sans
+stratégie active, la vérification de quarantaine est ignorée. Le dernier contrôle vérifie Pièces jointes sécurisées
+pour SharePoint, OneDrive et Teams, ainsi que Documents sécurisés.
 
 **Ce qu'une réussite étaye.** Des protections contre les logiciels malveillants sont réglées pour le courrier et pour
 les fichiers de SharePoint, de OneDrive et de Teams : les types de pièces jointes à risque sont filtrés, seuls les
@@ -955,21 +967,18 @@ les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le
 
 ### MP.RECYF.1037 · 11.B.7-EE · partiel
 
-Exécute [`AD-DCOMP-02`](https://maester.dev/docs/tests/AD-DCOMP-02) et
-[`AD-USER-29`](https://maester.dev/docs/tests/AD-USER-29), qui doivent réussir tous les deux. Entités essentielles
-seulement.
+Exécute `AD-USER-29` pour les comptes d'utilisateur et `AD-DCOMP-02` pour les ordinateurs quand il est disponible.
+Entités essentielles seulement.
 
-**Ce que vérifient les contrôles.** Le recueil des points de contrôle Active Directory de l'ANSSI contient le point
-vuln_delegation_t4d, délégation d'authentification non contrainte. `AD-DCOMP-02` réussit quand aucun compte
-d'ordinateur autre qu'un contrôleur de domaine n'est approuvé pour la délégation non contrainte, et `AD-USER-29`
-quand aucun compte d'utilisateur ne l'est.
+**Ce que vérifient les contrôles.** En l'absence du contrôle distinct des ordinateurs, le pack examine lui-même
+les comptes d'ordinateur hors contrôleurs de domaine, sans les comptes de service gérés. Un compte d'utilisateur
+ou d'ordinateur visé qui autorise la délégation non contrainte suffit à établir un écart.
 
 **Ce qu'une réussite étaye.** Hors des contrôleurs de domaine, aucun compte d'utilisateur ou d'ordinateur que lisent
 les contrôles ne peut recevoir puis réutiliser les tickets Kerberos des utilisateurs qui s'y connectent,
 administrateurs compris, ce qui laisserait qui le contrôle agir avec leurs privilèges partout dans le domaine. Ne
-sont pas lus : la délégation contrainte et la délégation contrainte basée sur les ressources ; `AD-DCOMP-02` lit les
-comptes d'ordinateur et les contrôleurs de domaine, `AD-USER-29` les comptes d'utilisateur, et les comptes de service
-gérés (catégorie `ServiceAccounts`) ne sont pas lus. C'est une preuve technique pour 11.B.7-EE, pour le point
+sont pas lus la délégation contrainte, la délégation contrainte basée sur les ressources et les comptes de
+service gérés. C'est une preuve technique pour 11.B.7-EE, pour le point
 `vuln_delegation_t4d` seulement : les autres recommandations de l'ANSSI sur le cœur de confiance ne sont pas lues.
 Les contrôleurs de domaine des autres domaines, et les systèmes hors du domaine Active Directory, ne sont pas lus.
 
@@ -991,12 +1000,11 @@ autres qu'Outlook et Microsoft Teams.
 
 ### MP.RECYF.1039 · 12.3-EI/EE · partiel
 
-Exécute [`CISA.MS.EXO.16.1`](https://maester.dev/docs/tests/CISA.MS.EXO.16.1) et
-[`ORCA.242`](https://maester.dev/docs/tests/ORCA.242), qui doivent réussir tous les deux.
+Exécute `ORCA.242` et `CISA.MS.EXO.16.1`. Si le second manque, le pack vérifie les notifications lui-même.
 
-**Ce que vérifient les contrôles.** `CISA.MS.EXO.16.1` lit les stratégies d'alerte de Microsoft Defender for Office
-365 et réussit quand celles que nomme la référence de la CISA ont leurs notifications activées ; `ORCA.242` réussit
-quand les alertes de protection qui lancent l'investigation et la réponse automatisées sont actives.
+**Ce que vérifient les contrôles.** Le nombre de lignes d'alerte attendues avec `NotificationEnabled` activé est
+de six, ou sept avec le Plan 2 de Microsoft Defender pour Office 365. Un doublon peut masquer une absence.
+`ORCA.242` vérifie les alertes qui lancent l'investigation et la réponse automatisées.
 
 **Ce qu'une réussite étaye.** Des stratégies d'alerte sont réglées pour notifier, et les alertes qui lancent
 l'investigation automatisée sont actives : des mécanismes identifient des incidents potentiels de la messagerie et en
@@ -1681,7 +1689,7 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 | `MP.RECYF.1024` | `CIS.M365.5.1.4.1` | Policy.Read.DeviceConfiguration |  |
 | `MP.RECYF.1025` | `MT.1153`, `MT.1150`, `MT.1165` | DeviceManagementConfiguration.Read.All, et DeviceManagementManagedDevices.Read.All pour la stratégie effective parmi celles qui sont affectées |  |
 | `MP.RECYF.1025` | `MT.1178` | DeviceManagementConfiguration.Read.All | Microsoft Intune Plan 1 |
-| `MP.RECYF.1026` | `CIS.M365.2.1.2`, `CISA.MS.EXO.10.2` | Aucune : il lit Exchange Online. |  |
+| `MP.RECYF.1026` | `CIS.M365.2.1.2`, quarantaine vérifiée par le pack | Aucune : il lit Exchange Online. |  |
 | `MP.RECYF.1026` | `CIS.M365.2.1.5` | Aucune : il lit Exchange Online. | Microsoft Defender for Office 365 Plan 1 pour le contrôle ; Documents sécurisés demande Microsoft 365 A5, E5 ou G5, ou Microsoft Defender Suite, qui ont le plan de service Office 365 SafeDocs |
 | `MP.RECYF.1027` | `AD-DCOMP-06` | Aucune dans Microsoft Graph : il lit les comptes d'ordinateur dans Active Directory |  |
 | `MP.RECYF.1028` | `AD-PWDPOL-05` | Aucune dans Microsoft Graph : il lit la stratégie de mot de passe par défaut du domaine dans Active Directory |  |
@@ -1693,9 +1701,9 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 | `MP.RECYF.1034` | `AD-SPN-12` | Aucune dans Microsoft Graph : il lit le domaine et ses comptes d'utilisateur dans Active Directory |  |
 | `MP.RECYF.1035` | Ses propres requêtes | AuditLog.Read.All, RoleManagement.Read.Directory, qui couvre les affectations de rôle actives et éligibles, GroupMember.Read.All et Device.Read.All ; PrivilegedEligibilitySchedule.Read.AzureADGroup pour les membres éligibles des groupes assignables à un rôle, que Connect-Maester ne demande pas : sans elle, le test est ignoré quand un tel groupe détient un rôle, et la raison la nomme. En délégué, le compte connecté doit aussi avoir un rôle qui lit tout cela, comme Lecteur général : les membres éligibles d'un groupe assignable à un rôle ne se lisent qu'avec Lecteur général ou Administrateur de rôle privilégié, ou en membre ou propriétaire du groupe, et Lecteur de sécurité ou Lecteur de rapports, qui lisent les journaux de connexion, n'y suffisent pas | Microsoft Entra ID P1 ; P2 ou Microsoft Entra ID Governance pour les affectations éligibles |
 | `MP.RECYF.1036` | `AD-KRBTGT-01` | Aucune dans Microsoft Graph : il lit le compte krbtgt dans Active Directory |  |
-| `MP.RECYF.1037` | `AD-DCOMP-02` et `AD-USER-29` | Aucune dans Microsoft Graph : ils lisent les comptes d'ordinateur et d'utilisateur et les contrôleurs de domaine dans Active Directory |  |
+| `MP.RECYF.1037` | `AD-USER-29` et `AD-DCOMP-02` ou vérification locale des ordinateurs | Aucune dans Microsoft Graph : ils lisent les comptes d'ordinateur et d'utilisateur et les contrôleurs de domaine dans Active Directory |  |
 | `MP.RECYF.1038` | `CIS.M365.8.6.1` | Aucune requête Microsoft Graph du contrôle : il lit Microsoft Teams, par le module MicrosoftTeams, et Exchange Online. En mode application, Microsoft Teams PowerShell demande l'autorisation Microsoft Graph Organization.Read.All pour toutes ses commandes, que `Uses.GraphScopes` ne contient pas, et tient ses droits d'un rôle Microsoft Entra donné à l'application, comme le décrit [Application-based authentication in Teams PowerShell Module](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) ; ce mode n'a pas été vu au lab |  |
-| `MP.RECYF.1039` | `CISA.MS.EXO.16.1` | LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) et savoir si le Plan 2 est là ; les stratégies d'alerte sont lues par Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
+| `MP.RECYF.1039` | `CISA.MS.EXO.16.1` ou vérification locale des notifications | LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) et savoir si le Plan 2 est là ; les stratégies d'alerte sont lues par Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
 | `MP.RECYF.1039` | `ORCA.242` | Aucune : il lit Exchange Online et Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 ; l'investigation et la réponse automatisées, que lancent les alertes, demandent le Plan 2 |
 | `MP.RECYF.1040` | `CISA.MS.AAD.7.7` | RoleManagement.Read.Directory, ou RoleManagementPolicy.Read.Directory, plus étroite | Microsoft Entra ID P2 ou Microsoft Entra ID Governance |
 | `MP.RECYF.1040` | `CISA.MS.AAD.7.8`, `CISA.MS.AAD.7.9` | RoleManagement.Read.Directory, ou RoleManagementPolicy.Read.Directory, plus étroite ; LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) | Microsoft Entra ID P2 ou Microsoft Entra ID Governance |

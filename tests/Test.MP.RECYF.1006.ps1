@@ -7,13 +7,13 @@
     La mesure 8.3-EE demande que le mécanisme d'authentification des accès qui passent par un système d'information
     tiers soit multifacteur et repose sur au moins un facteur de connaissance. Elle ne vise que les entités
     essentielles : le test est ignoré pour une entité importante, et quand le réglage Recyf.CategorieEntite ne
-    reçoit pas de valeur. CIS.M365.5.2.2.3 lit les stratégies d'accès conditionnel et réussit quand une stratégie
-    activée bloque l'accès pour tous les utilisateurs et toutes les applications cloud quand le client est Exchange
-    ActiveSync ou un autre client d'authentification héritée, sans autre condition qui la restreigne. Il ne lit ni
-    les utilisateurs, groupes et types d'invités ou d'utilisateurs externes qu'une stratégie exclut, ni les
-    applications qu'elle exclut, par liste ou par filtre. L'authentification héritée ne peut pas être multifacteur :
-    une réussite étaye 8.3-EE comme condition nécessaire, aucun accès ne passant par ces clients ; le multifacteur
-    lui-même est lu par MP.RECYF.1001.
+    reçoit pas de valeur. CIS.M365.5.2.2.3 vérifie qu'une même stratégie d'accès conditionnel activée vise
+    tous les utilisateurs et toutes les applications cloud et bloque Exchange ActiveSync et les autres clients
+    d'authentification héritée, sans autre condition qui la restreigne. Les exclusions d'utilisateurs, de groupes
+    et de types d'invités ou d'utilisateurs externes ne changent pas le verdict. CIS v7 ignore les exclusions
+    d'applications. CIS v8 écarte les stratégies qui excluent des applications par identifiant ou par filtre
+    d'exclusion. Ces clients ne prennent pas en charge l'authentification multifacteur. Les bloquer est un
+    préalable à sa mise en œuvre pour les connexions visées.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
@@ -52,5 +52,5 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.3' -Reading 'Une réussite étaye la mesure 8.3-EE comme condition nécessaire, pour les connexions à Microsoft Entra ID : une stratégie d''accès conditionnel activée bloque Exchange ActiveSync et les autres clients d''authentification héritée, qui ne peuvent pas faire d''authentification multifacteur, pour tous les utilisateurs. Non évalués : l''authentification multifacteur elle-même, que lit MP.RECYF.1001, les utilisateurs, groupes et types d''invités ou d''utilisateurs externes que la stratégie exclut, et les applications qu''elle exclut, par liste ou par filtre.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.3' -Reading 'Une réussite étaye un préalable à la mesure 8.3-EE pour les connexions à Microsoft Entra ID. Une stratégie d''accès conditionnel activée vise tous les utilisateurs et bloque Exchange ActiveSync et les autres clients d''authentification héritée. Le contrôle n''évalue ni l''authentification multifacteur elle-même, ni les exclusions d''utilisateurs, de groupes et de types d''invités ou d''utilisateurs externes. CIS v7 ignore les exclusions d''applications. CIS v8 écarte les stratégies qui excluent des applications par identifiant ou par filtre d''exclusion.'
 }
