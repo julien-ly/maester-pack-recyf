@@ -36,9 +36,8 @@
     est hors du domaine, ou la phrase que le test appelant passe dans -Scope. Un test n'exécute que des contrôles
     d'une seule sorte.
 
-    Part de la logique d'Invoke-MtNis2BuiltInCheck dans le pack julien-ly.nis2-ir v0.3.0, dont il diffère sur deux
-    points : un refus d'accès se lit sur le code d'état de l'erreur quand le contrôle le transmet, et seules les lignes
-    du contrôle nommé comptent. Le nom, les commentaires et les textes diffèrent aussi.
+    Le contrôle local participe au verdict. Le helper vérifie la définition du contrôle, la correspondance CIS,
+    les lignes de résultat et les diagnostics. Un code HTTP structuré a priorité sur le texte.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -55,7 +54,7 @@
         [Parameter()]
         [hashtable] $Parameter,
 
-        # Une phrase sur ce que l'exécution ne lit pas, à la place de la phrase sur les identités. Refusée avec les contrôles Active Directory, qui ont la leur.
+        # Une phrase sur ce que l'exécution ne lit pas, à la place de la phrase sur les identités. Les contrôles Active Directory ont leur propre phrase, sauf AD-DC-02 qui accepte aussi -Scope.
         [Parameter()]
         [string] $Scope,
 
@@ -70,8 +69,10 @@
     # Ce que l'exécution ne lit pas, dit une fois après la lecture. Les contrôles Active Directory lisent un domaine.
     $adChecks = @($Id | Where-Object { $_ -like 'AD-*' }).Count
     if ($adChecks -and $adChecks -ne $Id.Count) { throw 'Invoke-MtRecyfBuiltInCheck prend les contrôles Active Directory et les autres dans des tests séparés.' }
-    if ($adChecks -and $Scope) { throw 'Invoke-MtRecyfBuiltInCheck n''accepte pas -Scope avec les contrôles Active Directory : leur phrase sur le domaine s''applique.' }
-    $scope = if ($adChecks) {
+    if ($adChecks -and $Scope -and $Id -notcontains 'AD-DC-02') { throw 'Invoke-MtRecyfBuiltInCheck n''accepte pas -Scope avec les contrôles Active Directory : leur phrase sur le domaine s''applique.' }
+    $scope = if ($Id -contains 'AD-DC-02') {
+        $Scope
+    } elseif ($adChecks) {
         'Seul ce domaine Active Directory est lu : les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.'
     } elseif ($Scope) {
         $Scope
@@ -111,6 +112,10 @@
                 $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
                 if ($absent) { "dans le Maester installé ($version), il ne prend pas le paramètre $($absent -join ', ')" }
             }
+            if ($checkId -eq 'ORCA.242' -and $maester.Version -lt [version]'3.1.0' -and
+                -not (Get-Command -Name Get-AtpPolicyForO365 -ErrorAction SilentlyContinue)) {
+                $missing = 'La commande Get-AtpPolicyForO365 est absente. Vérifiez la connexion et les rôles du service, dont les rôles Exchange pour la messagerie. Consultez la section Autorisations du README.'
+            }
             if ($missing) {
                 [pscustomobject]@{
                     Id     = $checkId
@@ -127,6 +132,7 @@
             # exécuter le contrôle : l'erreur est interceptée quelle que soit la préférence d'erreur, et le test se
             # termine en erreur avec la raison ci-dessous. Seules les lignes qui portent l'identifiant du contrôle nommé
             # comptent : aucune, ou plusieurs aux résultats différents, terminent le test en erreur, avec leur nombre.
+            $exact = @()
             $row = $null
             $problem = $null
             $caught = $null
@@ -151,7 +157,14 @@
             # décide que quand aucun code n'est lu.
             $record = if ($row -and $row.PSObject.Properties['ErrorRecord'] -and $row.ErrorRecord) { $row.ErrorRecord } elseif ($caught) { $caught } elseif ($mtErrors) { $mtErrors } else { $null }
             $status = Get-MtRecyfHttpStatus -ErrorRecord $record
-            $denied = if ($status -gt 0) { $status -in 401, 403 } else { ("$reason $errorText") -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|Access is denied' }
+            $denied = if ($status -gt 0) { $status -in 401, 403 } else { ("$reason $errorText") -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|Access (is )?denied' }
+            $missingCommand = -not $status -and (
+                @($record | Where-Object { $_.Exception -is [System.Management.Automation.CommandNotFoundException] }).Count -or
+                "$reason $errorText" -match "CommandNotFoundException|The term .Get-[^ ]+ (?:is not recognized|isn['’]t recognized)")
+            if ($result -eq 'Error' -and $missingCommand) {
+                $result = 'Skipped'
+                $reason = "Vérifiez la connexion et les rôles du service, dont les rôles Exchange pour la messagerie. Consultez la section Autorisations du README. $reason"
+            }
             if ($result -eq 'Error' -and $denied) {
                 [pscustomobject]@{
                     Id     = $checkId
@@ -163,6 +176,12 @@
                 continue
             }
             $text = if ($row -and $row.ResultDetail -and $row.ResultDetail.TestResult) { [string]$row.ResultDetail.TestResult } else { '' }
+            $text = ($text -replace '%TestResult%', '').Trim()
+            if ($row -and @($exact | Where-Object { @($_.Diagnostics) -clike 'ERROR: *' }).Count -gt 0) {
+                $notice = 'Le contrôle signale ERROR: dans Diagnostics. Vérifiez sa sortie.'
+                if ($result -eq 'Passed') { $result = 'Error'; $reason = $notice }
+                elseif ($result -eq 'Failed') { $text = "$notice`n`n$text" }
+            }
             $said = if ($french.ContainsKey($result)) { $french[$result] } else { $result }
             [pscustomobject]@{
                 Id     = $checkId

@@ -18,8 +18,6 @@
     Il rend 0 pour une erreur sans code, comme un délai dépassé ou une connexion coupée. Il accepte aussi le tableau
     d'ErrorRecord d'une ligne de résultat de Maester, dont il lit le premier.
 
-    Ce helper est propre au pack ReCyF : le pack NIS2 v0.3.0 n'en a pas.
-
     .EXAMPLE
     try { Invoke-MtGraphRequest -RelativeUri 'users' } catch { $code = Get-MtRecyfHttpStatus -ErrorRecord $_ }
 

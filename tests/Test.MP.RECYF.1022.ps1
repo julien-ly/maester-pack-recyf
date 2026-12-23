@@ -4,21 +4,18 @@
     Exécute MT.1123 comme preuve technique pour la mesure 8.5-EE du ReCyF v2.5 de l'ANSSI.
 
     .DESCRIPTION
-    La mesure 8.5-EE demande que les mémoires de masse des postes de travail et des équipements mobiles qui accèdent
-    à distance aux systèmes d'information depuis un lieu que l'entité ne maîtrise pas soient en permanence protégées
-    par des mécanismes de chiffrement et d'authentification conformes à l'état de l'art. MT.1123 réussit quand une
-    stratégie Intune pour Windows règle BitLocker sur le chiffrement du disque entier plutôt que du seul espace
-    utilisé. Une réussite étaye la partie chiffrement de 8.5-EE pour les appareils Windows gérés par Intune ; ni
-    l'authentification au démarrage, ni l'état des appareils, ni les autres plateformes ne sont lus. La mesure ne
-    vise que les entités essentielles : le test est ignoré pour une entité importante, et quand
-    Recyf.CategorieEntite ne reçoit pas de valeur.
+    Une réussite étaye la partie chiffrement de la mesure 8.5-EE. Au moins une stratégie Intune que cette
+    connexion peut lire, affectée ou non, choisit le chiffrement intégral comme type BitLocker du lecteur
+    système. L’obligation de chiffrer ne détermine pas le verdict. MT.1123 affiche RequireDeviceEncryption à
+    part. Il ne vérifie ni l’état du disque ni l’authentification au démarrage.
+    Le test ne vise que les entités essentielles et reste sans verdict si leur catégorie est inconnue.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1022',
-        Title = 'Une stratégie Intune pour Windows règle BitLocker sur le chiffrement du disque entier (8.5-EE)',
+        Title = 'Une stratégie Intune choisit le chiffrement intégral comme type BitLocker du lecteur système (8.5-EE)',
         Product = 'intune',
         Feature = 'endpoint-security',
         Area = 'devices',
@@ -50,5 +47,5 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'MT.1123' -Scope 'Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.' -Reading 'Une réussite étaye la partie chiffrement de la mesure 8.5-EE pour les appareils Windows gérés par Microsoft Intune : une stratégie règle BitLocker sur le chiffrement du disque entier. L''authentification au démarrage n''est pas lue.'
+    Invoke-MtRecyfBuiltInCheck -Id 'MT.1123' -Scope 'Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.' -Reading 'Une réussite étaye la partie chiffrement de la mesure 8.5-EE. Au moins une stratégie Intune que cette connexion peut lire, affectée ou non, choisit le chiffrement intégral comme type BitLocker du lecteur système. L''obligation de chiffrer ne détermine pas le verdict.'
 }

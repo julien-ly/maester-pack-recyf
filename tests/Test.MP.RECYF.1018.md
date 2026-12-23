@@ -8,7 +8,7 @@ La mesure 5.B.4-EI/EE du ReCyF v2.5 de l'ANSSI dit :
 
 Elle vise les entités importantes et les entités essentielles.
 
-Ce test est propre au pack : aucun contrôle de Maester 3.0.0 ne le lit. Il interroge Microsoft Defender Vulnerability Management par la recherche avancée de Microsoft Graph, avec ses propres requêtes. Il compte d'abord les appareils que Defender Vulnerability Management a évalués, à partir de `DeviceTvmSoftwareInventory` ; quand la recherche avancée ne peut pas résoudre cette table, il compte à la place les appareils qui ont au moins une vulnérabilité, et le dit. Il liste ensuite les vulnérabilités que Microsoft classe critiques et qui sont ouvertes sur un appareil (`DeviceTvmSoftwareVulnerabilities`), avec leur date de publication tirée de `DeviceTvmSoftwareVulnerabilitiesKB`.
+Ce test est propre au pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition. Il interroge Microsoft Defender Vulnerability Management par la recherche avancée de Microsoft Graph, avec ses propres requêtes. Il compte d'abord les appareils que Defender Vulnerability Management a évalués, à partir de `DeviceTvmSoftwareInventory` ; quand la recherche avancée ne peut pas résoudre cette table, il compte à la place les appareils qui ont au moins une vulnérabilité, et le dit. Il liste ensuite les vulnérabilités que Microsoft classe critiques et qui sont ouvertes sur un appareil (`DeviceTvmSoftwareVulnerabilities`), avec leur date de publication tirée de `DeviceTvmSoftwareVulnerabilitiesKB`.
 
 Le test échoue quand l'une d'elles a été publiée il y a plus de `Recyf.JoursVulnerabilitesCritiques` jours, demande une investigation quand seules des vulnérabilités sans date de publication font obstacle, et réussit sinon. La requête rend toujours une ligne de synthèse : sans elle, comme quand Microsoft Graph limite la requête, le test est ignoré. Il compte depuis la publication de la vulnérabilité, seule date que donne la recherche avancée, et non depuis son apparition sur l'appareil. Le test demande Microsoft Defender for Endpoint, avec les données de Defender Vulnerability Management dans la recherche avancée ; Maester vérifie la licence d'une charge de travail de Microsoft Defender XDR avant de l'exécuter.
 
@@ -25,6 +25,8 @@ Les nombres d'appareils viennent de `dcount`, que la recherche avancée calcule 
 **Interprétation.** La mesure demande d'appliquer les correctifs au regard de la nature de la vulnérabilité, sans retard injustifié. Le test lit la gravité que donne Microsoft et le temps écoulé depuis la publication : les lire à la place de la nature de la vulnérabilité et du retard que juge l'entité est notre lecture.
 
 **Ce que signifie un échec.** Au moins une vulnérabilité classée critique et publiée depuis plus longtemps que le délai déclaré est ouverte sur un appareil. Le test compte depuis la publication : un échec peut aussi venir d'un appareil intégré récemment, d'un logiciel installé récemment ou d'une vulnérabilité publiée avant son correctif, et la vulnérabilité peut être présente sur l'appareil depuis moins longtemps que le délai. Lisez le détail sous **What Maester found**.
+
+Seuls les appareils évalués par Defender comptent. En cas de refus, même sans code HTTP, vérifiez `ThreatHunting.Read.All` et les rôles du compte.
 
 #### Correction
 

@@ -53,5 +53,14 @@
         return $null
     }
 
+    try {
+        $null = Get-MtConditionalAccessPolicy -ErrorAction Stop
+    } catch {
+        if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Vérifiez Policy.Read.All.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+
     Invoke-MtRecyfBuiltInCheck -Id 'MT.1008' -Reading 'Une réussite étaye la mesure 8.3-EE pour la gestion Azure, les portails d''administration ou toutes les applications cloud, selon ce que vise la stratégie : une stratégie d''accès conditionnel activée compte l''authentification multifacteur parmi ses contrôles d''octroi. Non évalués : le facteur de connaissance qu''exige la mesure, les exclusions et les conditions de la stratégie, et si l''authentification multifacteur y est offerte comme un choix parmi d''autres contrôles d''octroi.'
 }

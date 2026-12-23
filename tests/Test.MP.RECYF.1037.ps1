@@ -6,8 +6,7 @@
     .DESCRIPTION
     La mesure 11.B.7-EE demande que l'entité mette en œuvre les recommandations de l'ANSSI relatives au cœur de
     confiance, dont celles des outils de revue de configuration. Le recueil des points de contrôle Active Directory
-    de l'ANSSI contient le point vuln_delegation_t4d, délégation d'authentification non contrainte. Le test appelle
-    AD-DCOMP-02 s'il existe. Sinon le pack utilise l'inventaire en cache, écarte les comptes de service gérés et
+    de l'ANSSI contient le point vuln_delegation_t4d, délégation d'authentification non contrainte. Le pack utilise l'inventaire en cache, écarte les comptes de service gérés et
     reconnaît les contrôleurs par serverReference ou, à défaut, par nom DNS. AD-USER-29 vérifie les utilisateurs.
     Une délégation non contrainte constatée hors des contrôleurs fait échouer le test même si un autre inventaire
     manque. Une réussite étaye 11.B.7-EE pour ce seul point. Cette mesure vise les entités essentielles.
@@ -51,32 +50,25 @@
     }
 
     $reading = 'Une réussite étaye la mesure 11.B.7-EE pour le point vuln_delegation_t4d du recueil de l''ANSSI. Elle indique que, hors des contrôleurs de domaine, aucun compte d''utilisateur ou d''ordinateur vérifié n''est approuvé pour la délégation non contrainte. L''inventaire distinct des comptes de service gérés n''est pas évalué.'
-    $adState = Get-MtADDomainState -Categories @('Computers', 'DomainControllers', 'Users')
+    try {
+        $adState = Get-MtADDomainState -Categories @('Computers', 'DomainControllers', 'Users') -ErrorAction Stop
+    } catch {
+        $code = Get-MtRecyfHttpStatus -ErrorRecord $_
+        if ($code -in 401, 403 -or (-not $code -and ($_.Exception -is [UnauthorizedAccessException] -or
+                $_.Exception.Message -match 'Access (is )?denied|insufficient access rights|accès refusé|Unauthorized|Forbidden|\b(401|403)\b'))) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Vérifiez les autorisations de lecture dans Active Directory dans le README du pack.'
+            return $null
+        }
+        throw
+    }
     $computers = @($adState.Computers | Where-Object { $_ })
     $dcs = @($adState.DomainControllers | Where-Object { $_ })
     $users = @($adState.Users | Where-Object { $_ })
-    $has02 = @(Get-MtTest -Id 'AD-DCOMP-02' -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 'AD-DCOMP-02' }).Count -gt 0
-    if (-not $has02) {
-        $managed = 'msDS-ManagedServiceAccount', 'msDS-GroupManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount'
-        $computers = @($computers | Where-Object { -not @($_.ObjectClass | Where-Object { $_ -in $managed }).Count })
-    }
+    $managed = 'msDS-ManagedServiceAccount', 'msDS-GroupManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount'
+    $computers = @($computers | Where-Object { -not @($_.ObjectClass | Where-Object { $_ -in $managed }).Count })
     $unread = @(@{ 'comptes d''ordinateur' = $computers.Count; 'contrôleurs de domaine' = $dcs.Count; 'comptes d''utilisateur' = $users.Count }.GetEnumerator() | Where-Object { $_.Value -eq 0 } | ForEach-Object { $_.Key } | Sort-Object)
 
-    if ($has02) {
-        if ($unread.Count -gt 0) {
-            $dcNames = @($dcs | ForEach-Object { $_.Name })
-            $shown = @($users | Where-Object { $_.TrustedForDelegation -eq $true }).Count
-            if ($dcs.Count -gt 0) { $shown += @($computers | Where-Object { $dcNames -notcontains $_.Name -and $_.TrustedForDelegation -eq $true }).Count }
-            if ($shown -eq 0) {
-                Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Aucune donnée pour les $($unread -join ' et les ')."
-                return $null
-            }
-        }
-        Invoke-MtRecyfBuiltInCheck -Id 'AD-DCOMP-02', 'AD-USER-29' -Reading $reading
-        return
-    }
-
-    # Le nom DNS ne sert à reconnaître un contrôleur que si sa référence serverReference manque.
+    $unknownUsers = @($users | Where-Object { $_.TrustedForDelegation -isnot [bool] }).Count
     $references = @($dcs | Where-Object { $_.ServerReference } | ForEach-Object { $_.ServerReference })
     $dns = @($dcs | Where-Object { -not $_.ServerReference } | ForEach-Object { ([string]$_.DnsHostName).TrimEnd('.') })
     $unknownDc = $dns -contains ''
@@ -91,10 +83,11 @@
         if ($computer.TrustedForDelegation -isnot [bool]) { $invalid = $true; continue }
         if ($computer.TrustedForDelegation) { $trusted++ }
     }
-    $result = if ($trusted) { 'Failed' } elseif ($invalid) { 'Error' } elseif ($unread.Count) { 'Skipped' } else { 'Passed' }
+    $result = if ($trusted) { 'Failed' } elseif ($invalid) { 'Error' } elseif ($unknownUsers -or $unread.Count) { 'Skipped' } else { 'Passed' }
     $detail = "Hors des contrôleurs de domaine, $(Format-MtRecyfCount -Count $trusted -Singular 'ordinateur vérifié' -Plural 'ordinateurs vérifiés' -Verb 'est approuvé', 'sont approuvés') pour la délégation non contrainte."
     if ($invalid) { $detail += ' Une classe de compte, une identité d''ordinateur ou un indicateur de délégation n''a pas pu être vérifié.' }
     if ($unread.Count) { $detail += " Aucune donnée pour les $($unread -join ' et les ')." }
+    if ($unknownUsers) { $detail += ' Vérifiez la lecture de userAccountControl sur les comptes utilisateurs.' }
     $machine = [pscustomobject]@{ Id = 'Inventaires et ordinateurs hors contrôleurs de domaine (pack)'; Result = $result; Body = $detail }
     Invoke-MtRecyfBuiltInCheck -Id 'AD-USER-29' -LocalCheck $machine -Reading $reading
 }

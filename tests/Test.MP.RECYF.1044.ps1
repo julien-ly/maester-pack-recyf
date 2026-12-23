@@ -5,15 +5,15 @@
     Backup en service garde chaque point de restauration au moins la durée que déclare l'entité.
 
     .DESCRIPTION
-    La mesure 13.5-EI/EE demande que les mécanismes de sauvegarde soient dimensionnés pour répondre aux besoins de
-    disponibilité des services et des activités de l'entité. Le test lit par Azure Resource Graph les stratégies de
-    sauvegarde des coffres Recovery Services qui protègent au moins un élément, et réussit quand chaque planification
-    lue de chacune garde ses points de restauration au moins le nombre de jours que déclare
-    Recyf.JoursRetentionSauvegardes. Pour une charge de travail dans une machine virtuelle, comme SQL Server ou SAP
-    HANA, seules les planifications des sauvegardes complètes sont jugées : les sauvegardes différentielles,
-    incrémentielles et de journaux sont notées, pas jugées. Une planification illisible, un élément protégé sans
-    stratégie, ou dont la stratégie n'a pas été lue, demandent une investigation. Une réussite étaye 13.5-EI/EE pour la rétention d'Azure Backup. Lire cette profondeur comme une part
-    du dimensionnement est notre lecture ; les besoins de disponibilité restent ceux de l'entité.
+    Azure Resource Graph identifie les stratégies en service à partir des éléments protégés, hors
+    ProtectionStopped, ProtectionPaused et BackupsSuspended. Le test compare la plus courte rétention
+    quotidienne, hebdomadaire, mensuelle ou annuelle à Recyf.JoursRetentionSauvegardes. Une année ou un groupe de
+    12 mois compte 365 jours, chaque mois restant 30 jours et chaque semaine 7 jours. Une planification plus
+    courte fait échouer le test. Sinon, un élément sans identifiant de stratégie, une stratégie absente ou une
+    durée illisible (marquée ?) demandent une investigation. Les stratégies sans élément ne comptent pas. Pour
+    les charges des VM comme SQL Server, seules les sauvegardes complètes comptent. Les dates réelles des points
+    de restauration, les instantanés de restauration instantanée et l'archive restent hors du périmètre. Le
+    résultat porte uniquement sur les ressources Azure que cette connexion peut lire.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
@@ -49,14 +49,14 @@
 
     $period = if ($JoursRetentionSauvegardes -eq 1) { '1 jour' } else { "$JoursRetentionSauvegardes jours" }
     try {
-        $policies = @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backuppolicies' | project id = tolower(id), name, vault = tostring(split(id, '/')[8]), properties")
+        $policies = @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backuppolicies' | project id = tolower(id), name, vault = tostring(split(id, '/')[8]), properties | order by id asc")
         # La stratégie en service est lue sur les éléments protégés : le protectedItemsCount d'une stratégie était en retard dans Azure Resource Graph (lab, essais du pack NIS2, 13 décembre 2026).
         # Un élément protégé sans stratégie, ou qui renvoie à une stratégie absente de la lecture, est compté à part : le test
         # ne peut pas dire quelle rétention s'y applique. Un élément dont la protection est arrêtée, suspendue ou en pause ne
         # compte pas, comme dans MP.RECYF.1041.
         $inUseCount = @{}
         $noPolicy = 0
-        foreach ($it in @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | where tostring(properties.protectionState) !in ('ProtectionStopped', 'ProtectionPaused', 'BackupsSuspended') | project pid = tolower(tostring(properties.policyId))")) {
+        foreach ($it in @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | where tostring(properties.protectionState) !in ('ProtectionStopped', 'ProtectionPaused', 'BackupsSuspended') | project id, pid = tolower(tostring(properties.policyId)) | order by id asc")) {
             if (-not [string]$it.pid) { $noPolicy++; continue }
             $inUseCount[[string]$it.pid] = 1 + [int]$inUseCount[[string]$it.pid]
         }
@@ -73,8 +73,8 @@
     $unit = @{ Days = 1; Weeks = 7; Months = 30; Years = 365 }
     $rows = @(foreach ($p in $policies) {
             $props = $p.properties
-            $retention = $props.retentionPolicy
-            $note = ''
+            $retention = if ($props.retentionPolicy) { $props.retentionPolicy } else { $props.vaultRetentionPolicy.vaultRetention }
+            $note = if (-not $props.retentionPolicy -and $props.vaultRetentionPolicy) { 'Rétention en coffre seule, instantanés non évalués' } else { '' }
             if (-not $retention -and $props.subProtectionPolicy) {
                 # Une charge de travail dans une machine virtuelle : seule la rétention des sauvegardes complètes est jugée, elle
                 # fixe jusqu'où une restauration remonte. Les autres sauvegardes sont notées.
@@ -98,7 +98,10 @@
                 # Le nombre se lit sur la propriété count elle-même : sur un objet qui ne l'a pas, $d.count rendrait le Count
                 # intrinsèque de PowerShell, 1.
                 $c = if ($d -and $d.PSObject.Properties['count']) { [string]$d.PSObject.Properties['count'].Value } else { '' }
-                if ($d -and $unit.ContainsKey([string]$d.durationType) -and [int]::TryParse($c, [ref]$n) -and $n -gt 0) { $levels[$k] = $n * $unit[[string]$d.durationType] }
+                if ($d -and $unit.ContainsKey([string]$d.durationType) -and [int]::TryParse($c, [ref]$n) -and $n -gt 0) {
+                    $levels[$k] = if ($d.durationType -eq 'Months') { 365 * [int][math]::Floor($n / 12) + 30 * ($n % 12) }
+                    else { $n * $unit[[string]$d.durationType] }
+                }
                 else { $levels[$k] = '?'; $unreadable = $true }
             }
             $days = @($levels.Values | Where-Object { $_ -is [int] })
@@ -126,7 +129,7 @@
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Aucune stratégie Azure Backup d''un coffre Recovery Services ne protège d''élément : il n''y a pas de rétention à comparer.'
         return $null
     }
-    $lead = "Une réussite étaye la mesure 13.5-EI/EE pour Azure Backup : chaque planification lue de chaque stratégie de sauvegarde en service garde ses points de restauration au moins le nombre de jours de Recyf.JoursRetentionSauvegardes ; pour une charge de travail dans une machine virtuelle, comme SQL Server, les planifications des sauvegardes complètes, les sauvegardes différentielles, incrémentielles et de journaux étant notées, pas jugées. Les abonnements que cette connexion Azure ne peut pas lire, les coffres de sauvegarde d'Azure Backup et les sauvegardes faites avec d'autres outils ne sont pas lus."
+    $lead = "Une réussite étaye la mesure 13.5-EI/EE pour les stratégies en service des coffres Recovery Services. Chaque planification évaluée respecte Recyf.JoursRetentionSauvegardes. Seules les sauvegardes complètes comptent pour les charges dans les VM. Les coffres Backup et les autres outils restent hors du périmètre. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire."
     $table = "| Coffre | Stratégie | Éléments protégés | Quotidienne | Hebdomadaire | Mensuelle | Annuelle | Rétention la plus courte (jours) | Note | Résultat |`n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`n"
     # Les lignes à examiner d'abord : en échec, puis à vérifier, puis les autres stratégies en service, puis celles qui ne protègent rien.
     $orphans = if ($noPolicy -gt 0) { " $(Format-MtRecyfCount -Count $noPolicy -Singular 'élément protégé ne nomme' -Plural 'éléments protégés ne nomment') aucune stratégie." } else { '' }

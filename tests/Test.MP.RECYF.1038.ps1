@@ -4,21 +4,19 @@
     Exécute CIS.M365.8.6.1 comme preuve technique pour la mesure 12.2-EE du ReCyF v2.5 de l'ANSSI.
 
     .DESCRIPTION
-    La mesure 12.2-EE demande que l'entité mette en œuvre les outils qui collectent les signalements remontés, en
-    particulier par ses employés, ses clients et usagers, et ses prestataires et fournisseurs. CIS.M365.8.6.1
-    réussit quand la stratégie de messagerie globale de Microsoft Teams laisse les utilisateurs signaler des
-    problèmes de sécurité, et que la stratégie des soumissions envoie les messages signalés, ainsi que les messages
-    de Teams, à une adresse de l'organisation. Une réussite étaye 12.2-EE pour les employés et les messages qu'ils
-    reçoivent. Les signalements des clients, des prestataires et des fournisseurs, et ceux qui ne sont pas des
-    messages, ne sont pas lus. La mesure ne vise que les entités essentielles : le test est ignoré pour une entité
-    importante, et quand Recyf.CategorieEntite ne reçoit pas de valeur.
+    CIS v7 lit la stratégie globale de messagerie Teams et la stratégie de signalement. L’envoi des signalements
+    Teams à Microsoft fait échouer le contrôle sur les deux versions. Maester 3.0.0 lit les trois adresses Outlook
+    sans comparer les destinations. Maester 3.1.0-rc04 exige la même boîte pour les quatre types de signalements et
+    refuse aussi l’envoi à Microsoft des signalements Outlook. Aucune des deux versions ne vérifie la règle
+    d’acheminement ni la livraison.
+    Le test ne vise que les entités essentielles et reste sans verdict si leur catégorie est inconnue.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1038',
-        Title = 'Les utilisateurs peuvent signaler les messages et les conversations suspects à une boîte de l''organisation (12.2-EE)',
+        Title = 'La stratégie de signalement désigne une boîte de l''organisation (12.2-EE)',
         Product = 'teams',
         RelatedProduct = 'defender',
         Feature = 'messaging',
@@ -50,5 +48,5 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.8.6.1' -Scope 'Les signalements des clients, des prestataires et des fournisseurs, et les canaux autres qu''Outlook et Microsoft Teams, ne sont pas lus.' -Reading 'Une réussite étaye la mesure 12.2-EE pour les employés et les messages qu''ils reçoivent : ils peuvent signaler ceux qui sont suspects depuis Outlook et Microsoft Teams, et les signalements arrivent à une boîte de l''organisation.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.8.6.1' -Scope 'Les signalements des clients, des prestataires et des fournisseurs, et les canaux autres qu''Outlook et Microsoft Teams, ne sont pas lus.' -Reading 'Une réussite étaye la mesure 12.2-EE pour les messages signalés par les employés. La stratégie active les destinations personnalisées pour Outlook et Teams. Des deux versions testées, seule Maester 3.1.0-rc04 exige une boîte commune et vérifie que les signalements Outlook ne vont pas aussi à Microsoft. Aucune ne vérifie la livraison.'
 }

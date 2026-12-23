@@ -4,7 +4,7 @@ La mesure 20.4-EE du ReCyF v2.5 de l'ANSSI dit :
 
 Elle ne vise que les entités essentielles.
 
-Ce test exécute le contrôle intégré [MT.1100](https://maester.dev/docs/tests/MT.1100) et rapporte son verdict. Ce contrôle lit les paramètres de diagnostic de Microsoft Intune (`microsoft.intune/diagnosticSettings`) et réussit quand au moins l'un d'eux est configuré pour exporter la catégorie `AuditLogs` vers un espace de travail Log Analytics, un compte de stockage ou un hub d'événements. Le test est ignoré quand le contrôle ne rend pas de verdict, faute de licence ou de connexion à Azure par exemple.
+Ce test exécute le contrôle intégré [MT.1100](https://maester.dev/docs/tests/MT.1100) et rapporte son verdict. Le contrôle recherche la catégorie `AuditLogs` activée dans les paramètres de diagnostic Intune (`microsoft.intune/diagnosticSettings`).
 
 Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de valeur, et pour une entité importante (`EI`), que la mesure ne vise pas. Déclarez-le dans les `GlobalSettings` de `maester-config.json` :
 
@@ -12,9 +12,9 @@ Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de 
 "GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
 ```
 
-**Ce qu'une réussite étaye.** Un export des journaux d'audit de Microsoft Intune, qui enregistrent les changements de sa configuration, est configuré vers une destination où la supervision peut les collecter. Ne sont pas lus : l'arrivée des journaux, les autres catégories de journaux d'Intune, la destination et ce qu'elle fait des journaux, leur conservation (20.5-EE) et qui peut les modifier (20.6-EE). C'est une preuve technique pour 20.4-EE, pour les journaux d'audit d'Intune.
+**Ce qu'une réussite étaye.** Au moins un paramètre de diagnostic Intune que cette connexion peut lire active AuditLogs. Le type de destination ne détermine pas le verdict. MT.1100 nomme Log Analytics, les comptes de stockage et les hubs d’événements. Une autre destination peut apparaître comme Unknown. Un groupe de catégories seul ne compte pas comme une entrée AuditLogs explicite. La réception effective reste hors du contrôle.
 
-**Ce que signifie un échec.** Aucun paramètre de diagnostic de Microsoft Intune n'est configuré pour exporter ses journaux d'audit vers une destination. Lisez le résultat du contrôle sous **What Maester found**.
+**Ce que signifie un échec.** Le contrôle n’a trouvé aucune catégorie AuditLogs activée dans les paramètres lus.
 
 #### Correction
 

@@ -99,11 +99,11 @@
         foreach ($role in $roles) {
             $filter = "roleDefinitionId eq '$($role.id)'"
             try {
-                foreach ($a in @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleAssignmentScheduleInstances' -Filter "$filter and assignmentType eq 'Assigned'" -QueryParameters @{ '$expand' = 'principal' })) { $assignments.Add($a) }
+                foreach ($a in @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleAssignmentScheduleInstances' -Filter $filter -QueryParameters @{ '$expand' = 'principal' })) { $assignments.Add($a) }
                 foreach ($a in @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleEligibilityScheduleInstances' -Filter $filter -QueryParameters @{ '$expand' = 'principal' })) { $assignments.Add($a) }
             } catch {
                 $status = Get-MtRecyfHttpStatus -ErrorRecord $_
-                if ([string]$_ -match 'AadPremiumLicenseRequired') {
+                if ([string]$_ -match 'AadPremiumLicenseRequired|Authentication_RequestFromNonPremiumTenantOrB2CTenant') {
                     foreach ($a in @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleAssignments' -Filter $filter -QueryParameters @{ '$expand' = 'principal' })) { $assignments.Add($a) }
                 } elseif ($status -in 401, 403) {
                     Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des affectations actives et éligibles des rôles a été refusée : le test demande RoleManagement.Read.Directory et, en délégué, un rôle qui les lit, comme Lecteur général.'
@@ -120,7 +120,13 @@
             $members = @()
             if ([string]$principal.'@odata.type' -eq '#microsoft.graph.user') { $members = @($principal) }
             elseif ([string]$principal.'@odata.type' -eq '#microsoft.graph.group') {
-                $members = @(Get-MtGroupMember -GroupId $principal.id)
+                try {
+                    $members = @(Invoke-MtGraphRequest -RelativeUri "groups/$($principal.id)/members")
+                } catch {
+                    if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -ne 404) { throw }
+                    $unread.Add("le groupe titulaire $($principal.id), introuvable")
+                    continue
+                }
                 # Les membres éligibles d'un groupe assignable à un rôle, par Privileged Identity Management pour les groupes. Pour un groupe
                 # que Privileged Identity Management ne gère pas, Microsoft Graph répond 400, « Resource type not supported for onboarding » :
                 # le groupe n'a alors pas de membre éligible.
@@ -128,11 +134,15 @@
                 try {
                     $eligible = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/eligibilityScheduleInstances' -Filter "groupId eq '$($principal.id)'" -QueryParameters @{ '$expand' = 'principal' } | Where-Object { [string]$_.accessId -eq 'member' })
                 } catch {
-                    if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) {
+                    $status = Get-MtRecyfHttpStatus -ErrorRecord $_
+                    if ([string]$_ -match 'Resource type not supported for onboarding|AadPremiumLicenseRequired|Authentication_RequestFromNonPremiumTenantOrB2CTenant') {
+                        $eligible = @()
+                    } elseif ($status -eq 404) {
+                        $unread.Add("les membres éligibles du groupe $($principal.id), introuvable")
+                    } elseif ($status -in 401, 403) {
                         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des membres éligibles d''un groupe assignable à un rôle a été refusée : le test demande PrivilegedEligibilitySchedule.Read.AzureADGroup et, en délégué, le rôle Lecteur général ou Administrateur de rôle privilégié, ou d''être membre ou propriétaire du groupe ; Lecteur de sécurité et Lecteur de rapports n''y suffisent pas.'
                         return $null
-                    }
-                    if (-not ([string]$_ -match '(?i)Resource type not supported for onboarding' -or [string]$_ -match 'AadPremiumLicenseRequired')) { throw }
+                    } else { throw }
                 }
                 foreach ($e in $eligible) {
                     $ep = $e.principal
@@ -154,8 +164,9 @@
                         $nested = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/eligibilityScheduleInstances' -Filter "groupId eq '$($ep.id)'" -Select 'id', 'accessId')
                         if (@($nested | Where-Object { [string]$_.accessId -eq 'member' }).Count -gt 0) { $unread.Add("$label, qui a lui-même des membres éligibles") }
                     } catch {
-                        if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) { throw }
-                        if (-not ([string]$_ -match '(?i)Resource type not supported for onboarding' -or [string]$_ -match 'AadPremiumLicenseRequired')) { throw }
+                        if ([string]$_ -match 'Resource type not supported for onboarding|AadPremiumLicenseRequired|Authentication_RequestFromNonPremiumTenantOrB2CTenant') { continue }
+                        if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -eq 404) { $unread.Add("$label, introuvable"); continue }
+                        throw
                     }
                 }
             }
@@ -170,12 +181,21 @@
         }
 
         # Les comptes d'accès d'urgence sont lus comme les autres, et marqués.
+        $missingEmergency = 0
         $emergency = @(foreach ($entry in @($EmergencyAccessAccounts | Where-Object { $_ })) {
                 $id = if ($entry.Id) { [string]$entry.Id } else { [string]$entry.UserPrincipalName }
-                if ([string]$entry.Type -eq 'Group') { @(Get-MtGroupMember -GroupId $id) | ForEach-Object { [string]$_.id } } else { $id }
+                if (-not $id) { continue }
+                if ([string]$entry.Type -ne 'Group') { $id; continue }
+                try {
+                    Invoke-MtGraphRequest -RelativeUri "groups/$id/members" | Where-Object { $_.id } | ForEach-Object { [string]$_.id }
+                } catch {
+                    if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -ne 404) { throw }
+                    $missingEmergency++
+                }
             })
+        $emergencyNote = if ($missingEmergency) { " Groupes d'urgence introuvables dans EmergencyAccessAccounts : $missingEmergency." } else { '' }
 
-        $since = (Get-Date).ToUniversalTime().AddDays(-7).ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $since = (Get-Date).ToUniversalTime().AddDays(-7).ToString('yyyy-MM-ddTHH:mm:ssZ', [cultureinfo]::InvariantCulture)
         $empty = [guid]::Empty.ToString()
         # Microsoft Graph v1.0 ne sert ici que les connexions interactives : les connexions non interactives ne sont pas lues.
         $rows = @(foreach ($u in $users.Values) {
@@ -192,6 +212,10 @@
                 }
             })
     } catch {
+        if ([string]$_ -match 'Authentication_RequestFromNonPremiumTenantOrB2CTenant|AadPremiumLicenseRequired') {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des connexions nécessite une licence Microsoft Entra ID P1 ou P2.'
+            return $null
+        }
         if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des rôles, de leurs titulaires, du groupe ou des connexions a été refusée : le test demande RoleManagement.Read.Directory, GroupMember.Read.All, Device.Read.All et AuditLog.Read.All et, en délégué, un rôle qui lit tout cela, comme Lecteur général.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
@@ -200,11 +224,11 @@
     $rows = @($rows)
     $total = [int]($rows | Measure-Object -Property SignIns -Sum).Sum
     if ($total -eq 0 -and $unread.Count -gt 0) {
-        Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite : investiguez.`n`nAucun titulaire lu ne s'est connecté avec succès, de façon interactive, dans les 7 derniers jours, mais une partie des titulaires n'a pas été lue.$unreadText" -Investigate
+        Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite : investiguez.`n`nAucun titulaire lu ne s'est connecté avec succès, de façon interactive, dans les 7 derniers jours, mais une partie des titulaires n'a pas été lue.$unreadText$emergencyNote" -Investigate
         return $null
     }
     if ($total -eq 0) {
-        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Les rôles lus ont $(Format-MtRecyfCount -Count $rows.Count -Singular 'titulaire' -Plural 'titulaires'), et aucun ne s'est connecté avec succès, de façon interactive, dans les 7 derniers jours."
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Les rôles lus ont $(Format-MtRecyfCount -Count $rows.Count -Singular 'titulaire' -Plural 'titulaires'), et aucun ne s'est connecté avec succès, de façon interactive, dans les 7 derniers jours.$emergencyNote"
         return $null
     }
     # Le tableau ne nomme que les comptes en écart : une connexion hors du groupe ou sans ID d'appareil.
@@ -219,7 +243,7 @@
     $blind = [int]($rows | Measure-Object -Property NoDevice -Sum).Sum
     # Le compte dit combien de titulaires ont été lus ; le tableau ne nomme que ceux qui sont en écart.
     $quiet = @($rows | Where-Object { -not $_.SignIns }).Count
-    $readText = "Lus : $(Format-MtRecyfCount -Count $rows.Count -Singular 'titulaire actuel' -Plural 'titulaires actuels') des rôles ; sans connexion interactive réussie dans les 7 derniers jours : $quiet.$unreadText"
+    $readText = "Lus : $(Format-MtRecyfCount -Count $rows.Count -Singular 'titulaire actuel' -Plural 'titulaires actuels') des rôles ; sans connexion interactive réussie dans les 7 derniers jours : $quiet.$unreadText$emergencyNote"
     if ($off -gt 0) {
         Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nSur $signIns des 7 derniers jours : $off depuis un appareil hors du groupe, $blind sans ID d'appareil. Le tableau montre 50 comptes en écart au plus.`n`n$readText`n`n$table"
         return $false

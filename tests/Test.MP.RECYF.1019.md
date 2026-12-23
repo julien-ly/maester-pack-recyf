@@ -8,19 +8,21 @@ La mesure 5.B.4-EI/EE du ReCyF v2.5 de l'ANSSI dit :
 
 Elle vise les entités importantes et les entités essentielles.
 
-Ce test est propre au pack : aucun contrôle de Maester 3.0.0 ne le lit. Il lit par Microsoft Graph le groupe, les anneaux de mise à jour Windows de Microsoft Intune (`windowsUpdateForBusinessConfiguration`) et leurs affectations. L'entité déclare dans `Recyf.GroupePiloteMisesAJour` le groupe dont les appareils testent en premier les mises à jour qualité de Windows. Les anneaux pilotes sont ceux qui sont affectés au groupe pilote ; les autres anneaux, ceux qui sont affectés à tous les appareils, à tous les utilisateurs ou à d'autres groupes. Le test réussit quand le plus long report des mises à jour qualité des anneaux pilotes est plus court que le plus court des autres anneaux : la configuration donne chaque mise à jour qualité au groupe pilote en premier. La livraison réelle des mises à jour n'est pas mesurée.
+Le pack lit les anneaux Intune et les filtres d’affectation par Microsoft Graph beta. Il compare le plus long report des mises à jour qualité des anneaux affectés à `Recyf.GroupePiloteMisesAJour` avec le plus court des autres anneaux affectés que cette connexion peut lire. Un anneau affecté au pilote et à un autre groupe compte uniquement côté pilote. Les anneaux pilotes doivent reporter moins longtemps. Le test compare les utilisateurs et appareils des groupes inclus et exclus, groupes imbriqués compris. Il demande jusqu’à 999 membres par page sans filtrer leur type et lit les pages suivantes. Seuls les utilisateurs et les appareils comptent.
 
-Le test échoue quand aucun anneau n'est affecté au groupe pilote, quand il n'y a aucun autre anneau, ou quand un anneau pilote reporte au moins autant qu'un autre anneau. Il demande une investigation quand un anneau affecté à tous les appareils ou à tous les utilisateurs n'exclut pas le groupe pilote, qui reçoit alors les deux anneaux et leur conflit, quand une affectation utilise un filtre que le test n'évalue pas, quand le groupe pilote n'a aucun membre utilisateur ni appareil, car il recevrait les mises à jour en premier sans qu'aucun appareil ne les teste ; un anneau peut viser un groupe d'utilisateurs ou d'appareils, et un groupe qui ne contient que d'autres objets ne compte pas comme peuplé, ou quand un anneau pilote a les mises à jour qualité suspendues (`qualityUpdatesPaused`), car le groupe pilote ne les reçoit pas tant que dure la suspension. Les reports des mises à jour de fonctionnalités, et la suspension des autres anneaux, sont montrés sans être jugés. Les groupes imbriqués ne sont pas comparés : un groupe pilote placé dans le groupe d'un autre anneau n'est pas vu. Le test demande Microsoft Intune Plan 1, et il est ignoré tant que le réglage ne nomme pas le groupe pilote :
+Une suspension du pilote, un filtre d’affectation, un groupe inclus sans appareil ni utilisateur visible, un groupe introuvable dans une affectation, un membre sans ID ou sans type ou un chevauchement possible demandent une investigation. Si un groupe exclu ne renvoie aucun membre, le test lit sa visibilité. Une appartenance masquée demande une investigation. Un groupe d’exclusion vide dont les membres ne sont pas masqués est admis. Les reports des mises à jour de fonctionnalités et les suspensions hors pilote sont affichés à titre indicatif.
+
+Le test demande Microsoft Intune Plan 1, et il est ignoré tant que le réglage ne nomme pas le groupe pilote :
 
 ```
 "GlobalSettings": { "Recyf.GroupePiloteMisesAJour": "<ID d'objet du groupe>" }
 ```
 
-**Ce qu'une réussite étaye.** La configuration des anneaux d'Intune donne les mises à jour qualité de Windows au groupe pilote des jours avant les autres anneaux. La livraison réelle n'est pas mesurée. Ne sont pas lus : si quelqu'un vérifie les mises à jour sur les appareils pilotes, les environnements de préproduction et de production que cite la mesure, les mises à jour des autres logiciels, les profils de mise à jour de fonctionnalités et Windows Autopatch. C'est une preuve technique pour 5.B.4-EI/EE, pour les mises à jour qualité de Windows. Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.
+**Ce qu'une réussite étaye.** Le report configuré prévoit les mises à jour qualité pour le pilote avant les autres anneaux. Le test ne couvre ni les appareils sans anneau, ni les mises à jour accélérées qui ignorent les reports, ni le catalogue de paramètres, Autopatch, la livraison ou les tests effectifs.
 
-**Interprétation.** La mesure demande, sans délai, les actions qui mènent à l'installation des correctifs, dont leur déploiement en environnement de test. Le test montre qu'un groupe pilote reçoit les mises à jour qualité en premier : lire cette livraison en avance comme un déploiement en test est notre lecture, et elle ne montre pas que l'entité teste quoi que ce soit sur les appareils pilotes.
+**Interprétation.** La mesure demande, sans délai, les actions qui mènent à l'installation des correctifs, dont leur déploiement en environnement de test. Le report configuré est plus court pour le groupe pilote. Le test ne vérifie ni la livraison ni les essais sur les appareils.
 
-**Ce que signifie un échec.** Aucun anneau de mise à jour n'est affecté au groupe pilote, aucun anneau ne couvre les autres appareils, ou un anneau pilote reporte les mises à jour qualité autant qu'un autre anneau. Lisez le détail sous **What Maester found**.
+**Ce que signifie un échec.** Le test échoue si un anneau pilote ou un autre anneau affecté manque, un anneau pilote exclut le groupe pilote ou un de ses membres, ou le report maximal des pilotes atteint ou dépasse le report minimal des autres anneaux.
 
 #### Correction
 
@@ -30,6 +32,7 @@ Dans le centre d'administration Intune, sous Appareils, Mises à jour Windows, a
 
 - [ANSSI, ReCyF v2.5 du 17/03/2026, document de travail : objectif 5, mesure 5.B.4-EI/EE](https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf)
 - [Anneaux de mise à jour Windows dans Microsoft Intune](https://learn.microsoft.com/intune/intune-service/protect/windows-10-update-rings)
+- [Mises à jour accélérées](https://learn.microsoft.com/intune/device-updates/windows/configure-expedite-policy)
 
 <!--- Results --->
 %TestResult%

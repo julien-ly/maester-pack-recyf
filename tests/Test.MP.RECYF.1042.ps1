@@ -50,7 +50,7 @@
     }
     # MT.1065 réussit quand il n'y a aucun coffre Recovery Services à lire : le test est ignoré à la place.
     try {
-        $vaults = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'Microsoft.RecoveryServices/vaults' | project id")
+        $vaults = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'Microsoft.RecoveryServices/vaults' | project id | order by id asc")
     } catch {
         # Un refus fait ignorer le test en nommant le rôle ; toute autre erreur, comme une limitation (429), une erreur du
         # service (5xx) ou une erreur sans code, le termine en erreur, sans verdict.
@@ -61,9 +61,9 @@
         return $null
     }
     if ($vaults.Count -eq 0) {
-        Add-MtTestResultDetail -SkippedBecause NotApplicable -Result 'Aucun coffre Recovery Services n''a été trouvé dans les abonnements que Maester peut lire.'
+        Add-MtTestResultDetail -SkippedBecause NotApplicable -Result 'Aucun coffre Recovery Services n''a été trouvé par cette connexion Azure.'
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'MT.1065' -Scope 'Les abonnements Azure que l''identité connectée ne peut pas lire, et les systèmes hors de cet environnement Microsoft, ne sont pas lus.' -Reading 'Une réussite étaye la mesure 13.3-EI/EE pour les copies de sauvegarde des coffres Recovery Services : la suppression réversible les protège dans chaque coffre.'
+    Invoke-MtRecyfBuiltInCheck -Id 'MT.1065' -Scope 'Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire. Les systèmes hors de cet environnement Microsoft restent hors du périmètre.' -Reading 'Une réussite étaye la mesure 13.3-EI/EE pour les copies de sauvegarde des coffres Recovery Services : la suppression réversible les protège dans chaque coffre que cette connexion peut lire.'
 }

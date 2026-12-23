@@ -4,19 +4,21 @@ La mesure 18.1-EE du ReCyF v2.5 de l'ANSSI dit :
 
 Elle ne vise que les entités essentielles.
 
-Ce test exécute le contrôle intégré [AD-DC-02](https://maester.dev/docs/tests/AD-DC-02) et rapporte son verdict. Ce contrôle lit la configuration du serveur SMB de chaque contrôleur de domaine par la communication à distance PowerShell (`MSFT_SmbServerConfiguration`) et réussit quand `EnableSMB1Protocol` vaut `False` sur tous ceux qui répondent.
+Le test est ignoré si `Recyf.CategorieEntite` manque ou vaut `EI`. Pour une entité essentielle, déclarez la catégorie dans `maester-config.json` comme suit.
 
-Le test ouvre une session WinRM sur les contrôleurs de domaine, avec le compte que lie Maester au domaine, qu'un compte membre de Domain Users seulement n'ouvre pas par défaut. Lors des essais du pack NIS2, dans la nuit du 13 au 14 décembre 2026, la session a été refusée à un tel compte, puis s'est ouverte avec un compte d'administration du domaine ; les 15 et 16 décembre, elle ne s'est pas ouverte avec le compte sans privilège, et l'erreur du 16, « La Gestion à distance de Windows ne peut pas terminer l'opération », invitait à vérifier le nom du contrôleur, le réseau et le pare-feu, sans parler des droits du compte. Depuis un ordinateur hors du domaine, le contrôleur doit figurer dans la liste TrustedHosts de WinRM de cet ordinateur, ou être joignable par WinRM en HTTPS. Sans connexion à Active Directory, Maester le signale comme non exécuté (`OptInServiceNotConnected`) ; avec une connexion, le test est ignoré quand le contrôle ne rend pas de verdict, comme quand la session WinRM ne s'ouvre pas.
-
-Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de valeur, et pour une entité importante (`EI`), que la mesure ne vise pas. Déclarez-le dans les `GlobalSettings` de `maester-config.json` :
-
-```
-"GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
+```json
+{ "GlobalSettings": { "Recyf.CategorieEntite": "EE" } }
 ```
 
-**Ce qu'une réussite étaye.** Le protocole SMBv1, que Microsoft déprécie, est désactivé sur les contrôleurs de domaine qui ont répondu. Ne sont pas lus : les serveurs membres, les postes de travail et le client SMBv1, ni ce que l'entité tient pour nécessaire ; un contrôleur qui ne répond pas n'est pas compté. C'est une preuve technique pour 18.1-EE, pour un composant des contrôleurs de domaine. Seul ce domaine Active Directory est lu : les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.
+**Ce que vérifie le test.** [AD-DC-02](https://maester.dev/docs/tests/AD-DC-02) lit `EnableSMB1Protocol` sur `MSFT_SmbServerConfiguration` par la communication à distance PowerShell. Le pack compare les réponses aux contrôleurs de domaine recensés dans la forêt. Un nom court doit être unique dans cet inventaire pour identifier un contrôleur.
 
-**Interprétation.** La mesure laisse l'entité décider des ressources logicielles nécessaires à ses activités, et 18.2-EE place la désactivation et la désinstallation sur le même plan : il ne prévoit d'autres mesures que quand ni l'une ni l'autre n'est possible. Le contrôle lit un protocole que Microsoft déprécie et recommande de désactiver : le lire comme une ressource non nécessaire, à la place de l'entité, est notre lecture.
+Le compte utilisé par `Connect-Maester` doit pouvoir ouvrir une session PowerShell par WinRM sur chaque contrôleur et lire la configuration SMB. Depuis un poste hors domaine, vérifiez l’écoute en HTTPS ou l’entrée WinRM `TrustedHosts` correspondant au contrôleur. Si la session échoue, vérifiez la résolution du nom, le réseau, le pare-feu et les droits du compte.
+
+**Ce qu'une réussite étaye.** Chaque contrôleur recensé dans la forêt a fourni une configuration lisible et SMBv1 y est désactivé. Cette preuve technique pour la mesure 18.1-EE se limite au serveur SMB de ces contrôleurs. Elle ne couvre ni les postes, ni les serveurs membres, ni les clients SMB.
+
+Un serveur SMBv1 actif entraîne un échec. Si aucun ne l’est parmi les réponses mais qu’un contrôleur manque, le test demande une vérification. Il est ignoré sans configuration reçue, ou sans inventaire lorsqu’aucune activation n’est établie.
+
+**Interprétation.** L’entité détermine les ressources nécessaires à ses activités. Nous considérons que SMBv1, que Microsoft déprécie, est une ressource superflue. La mesure 18.2-EE prévoit sa désactivation ou sa désinstallation lorsque c’est possible.
 
 **Ce que signifie un échec.** SMBv1 est activé sur au moins un contrôleur de domaine. Lisez le résultat du contrôle sous **What Maester found**.
 

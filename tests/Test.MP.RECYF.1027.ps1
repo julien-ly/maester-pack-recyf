@@ -46,5 +46,19 @@
         return $null
     }
 
+    try {
+        $inventory = Get-MtADDomainState -Categories @('Computers')
+        $computers = @($inventory.Computers | Where-Object { $_ })
+    } catch {
+        if ($_.Exception -is [UnauthorizedAccessException] -or [string]$_ -match 'access (?:is )?denied|insufficient access rights|accès refusé') {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Vérifiez les droits de lecture des comptes ordinateurs du domaine.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if (-not $computers.Count -or @($computers | Where-Object { $null -eq $_.Enabled }).Count) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Aucun ordinateur lisible ou état Enabled manquant.'
+        return $null
+    }
+
     Invoke-MtRecyfBuiltInCheck -Id 'AD-DCOMP-06' -Parameter @{ MaximumInactiveDays = $JoursInactiviteOrdinateurs } -Reading "Une réussite étaye la mesure 10.A.5-EI/EE pour les comptes d'ordinateur du domaine : aucun n'est encore activé après plus de $JoursInactiviteOrdinateurs jours sans connexion, comme l'enregistre lastLogonTimestamp."
 }

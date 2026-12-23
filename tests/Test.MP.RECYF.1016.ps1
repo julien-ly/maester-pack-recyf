@@ -1,23 +1,22 @@
 ﻿function Test-MtRecyfSynchronisationAppareils {
     <#
     .SYNOPSIS
-    Vérifie, comme preuve technique pour la mesure 5.A.1-EI/EE du ReCyF v2.5 de l'ANSSI, que chaque appareil que
-    gère Microsoft Intune s'est synchronisé dans le nombre de jours que fixe l'entité.
+    Vérifie, comme preuve technique pour la mesure 5.A.1-EI/EE du ReCyF v2.5 de l'ANSSI, que chaque appareil Intune
+    évalué s'est synchronisé dans le nombre de jours que fixe l'entité.
 
     .DESCRIPTION
-    La mesure 5.A.1-EI/EE demande que l'entité élabore et maintienne à jour une cartographie de ses systèmes
-    d'information, assez détaillée pour identifier les ressources vulnérables ou touchées par un incident. Le test
-    lit les appareils que gère Microsoft Intune et réussit quand chacun s'est synchronisé avec Intune dans les jours
-    que déclare Recyf.JoursSynchronisationAppareils. Une réussite étaye 5.A.1-EI/EE pour l'inventaire des appareils
-    d'Intune : ses entrées sont à jour. Lire cet inventaire comme une part de la cartographie, et la fraîcheur de la
-    synchronisation comme sa mise à jour, est notre lecture.
+    La mesure 5.A.1-EI/EE demande une cartographie à jour. Le test compare la dernière synchronisation de chaque
+    appareil Intune que cette connexion peut lire à Recyf.JoursSynchronisationAppareils et tolère cinq minutes
+    d'avance. Il compte à part les appareils gérés par Defender seul (msSense), signale les règles de nettoyage
+    et reste sans verdict si aucun autre appareil n'est visible. La synchronisation récente est un indice de
+    mise à jour de la cartographie.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1016',
-        Title = 'Chaque appareil que gère Microsoft Intune s''est synchronisé dans le nombre de jours que fixe l''entité (5.A.1-EI/EE)',
+        Title = 'Les appareils Intune visibles se sont synchronisés dans le délai fixé par l''entité (5.A.1-EI/EE)',
         Product = 'intune',
         Feature = 'devices',
         Area = 'devices',
@@ -50,36 +49,59 @@
         $devices = @(Invoke-MtGraphRequest -RelativeUri 'deviceManagement/managedDevices' -Select 'deviceName', 'operatingSystem', 'lastSyncDateTime', 'managementAgent')
     } catch {
         $status = Get-MtRecyfHttpStatus -ErrorRecord $_
-        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des appareils que gère Intune a été refusée : le test demande DeviceManagementManagedDevices.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des appareils Intune a été refusée : le test demande DeviceManagementManagedDevices.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
+    $cleanupUnread = $false
+    try {
+        $cleanup = @(Invoke-MtGraphRequest -RelativeUri 'deviceManagement/managedDeviceCleanupRules' -ApiVersion beta)
+    } catch {
+        $cleanup = @()
+        $cleanupUnread = $true
+    }
+
+    $sense = @($devices | Where-Object { $_.managementAgent -eq 'msSense' }).Count
+    $devices = @($devices | Where-Object { $_.managementAgent -ne 'msSense' })
+    $notes = @(
+        if ($cleanupUnread) { 'Règles de nettoyage non lues.' }
+        if ($sense) { "Defender seul (msSense), hors calcul : $sense." }
+        foreach ($rule in $cleanup) {
+            $platform = Get-MtSafeMarkdown -Text ([string]$rule.deviceCleanupRulePlatformType)
+            $days = 0
+            if (-not [int]::TryParse([string]$rule.deviceInactivityBeforeRetirementInDays, [ref]$days)) {
+                'Délai de nettoyage non lu.'
+                continue
+            }
+            "La règle de nettoyage ($platform) peut masquer des appareils dans les rapports Intune après $days jours."
+        }
+    ) -join ' '
     if ($devices.Count -eq 0) {
-        Add-MtTestResultDetail -SkippedBecause NotApplicable
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Cette connexion ne voit aucun appareil Intune à évaluer. $notes"
         return $null
     }
     $now = (Get-Date).ToUniversalTime()
     $since = $now.AddDays(-$JoursSynchronisationAppareils)
-    # Un appareil qui ne s'est jamais synchronisé (sans date, ou 0001-01-01), ou dont la date est dans le futur, n'est pas à jour.
+    $latest = $now.AddMinutes(5)
     $stale = @(foreach ($d in $devices) {
             $synced = ConvertTo-MtRecyfUtcDate -Value $d.lastSyncDateTime
-            if (-not $synced -or $synced -lt $since -or $synced -gt $now) {
+            if (-not $synced -or $synced -lt $since -or $synced -gt $latest) {
                 [pscustomobject]@{
                     Name   = [string]$d.deviceName
                     System = [string]$d.operatingSystem
                     Agent  = [string]$d.managementAgent
-                    Synced = if (-not $synced) { 'Jamais' } elseif ($synced -gt $now) { "$($synced.ToString('yyyy-MM-dd')), dans le futur" } else { $synced.ToString('yyyy-MM-dd') }
+                    Synced = if (-not $synced) { 'Jamais' } elseif ($synced -gt $latest) { "$($synced.ToString('yyyy-MM-dd')), dans le futur" } else { $synced.ToString('yyyy-MM-dd') }
                 }
             }
         })
-    $lead = "Une réussite étaye la mesure 5.A.1-EI/EE pour l'inventaire des appareils de Microsoft Intune : chaque appareil s'est synchronisé il y a $period au plus. Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus."
+    $lead = "Une réussite étaye la mesure 5.A.1-EI/EE pour les appareils Intune que cette connexion peut lire. Leur dernière synchronisation remonte à $period au plus, avec une tolérance de cinq minutes d'avance. $notes".Trim()
     $all = Format-MtRecyfCount -Count $devices.Count -Singular 'appareil' -Plural 'appareils'
     if ($stale.Count -eq 0) {
-        Add-MtTestResultDetail -Result "$lead`n`nBravo. Intune gère $all, et $(if ($devices.Count -eq 1) { 'il s''est synchronisé' } else { 'tous se sont synchronisés' }) il y a $period au plus."
+        Add-MtTestResultDetail -Result "$lead`n`nBravo. Le test couvre $all et $(if ($devices.Count -eq 1) { 'il s''est synchronisé' } else { 'tous se sont synchronisés' }) il y a $period au plus."
         return $true
     }
     $table = "| Appareil | Système d'exploitation | Agent de gestion | Dernière synchronisation (UTC) |`n| --- | --- | --- | --- |`n"
     foreach ($d in @($stale | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $d.Name) | $(Get-MtSafeMarkdown -Text $d.System) | $(Get-MtSafeMarkdown -Text $d.Agent) | $($d.Synced) |`n" }
-    Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nSur $all que gère Intune, $(Format-MtRecyfCount -Count $stale.Count -Singular 'appareil' -Plural 'appareils' -Verb 'ne s''est pas synchronisé', 'ne se sont pas synchronisés') il y a $period au plus (50 au plus ci-dessous).`n`n$table"
+    Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nSur $all, $(Format-MtRecyfCount -Count $stale.Count -Singular 'appareil' -Plural 'appareils' -Verb 'ne s''est pas synchronisé', 'ne se sont pas synchronisés') il y a $period au plus (50 au plus ci-dessous).`n`n$table"
     return $false
 }

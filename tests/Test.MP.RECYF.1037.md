@@ -6,7 +6,7 @@ Elle ne vise que les entités essentielles.
 
 Ce test lit les comptes d'ordinateur et d'utilisateur ainsi que les contrôleurs de domaine. Les deux vérifications doivent réussir.
 
-- Pour les ordinateurs, le test appelle `AD-DCOMP-02` quand il est disponible. Sinon, le pack écarte les classes de comptes de service gérés de l'inventaire en cache et compare le nom distinctif de chaque ordinateur à la valeur de `serverReference` des contrôleurs. Il utilise le nom DNS uniquement pour les contrôleurs dont cette référence manque.
+- Pour les ordinateurs, le pack écarte les classes de comptes de service gérés de l'inventaire en cache et compare le nom distinctif de chaque ordinateur à la valeur de `serverReference` des contrôleurs. Il utilise le nom DNS uniquement pour les contrôleurs dont cette référence manque.
 - Pour les utilisateurs, [AD-USER-29](https://maester.dev/docs/tests/AD-USER-29) vérifie `TrustedForDelegation`. La transition de protocole (`TrustedToAuthForDelegation`) seule ne fait pas échouer le test.
 
 Une délégation non contrainte avérée hors des contrôleurs de domaine fait échouer le test même si un autre inventaire manque. Sinon, une erreur prime sur une absence de verdict, qui fait ignorer le test. Un inventaire vide empêche la réussite. Si le pack ne peut pas vérifier la classe, l'identité ou l'indicateur de délégation d'un ordinateur, le calcul local signale une erreur. Sans connexion à Active Directory (`Connect-Maester -Service ActiveDirectory`), Maester signale le test comme non exécuté (`OptInServiceNotConnected`).
@@ -19,7 +19,7 @@ Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de 
 "GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
 ```
 
-**Ce qu'une réussite étaye.** Aucun des comptes d'utilisateur ou d'ordinateur vérifiés hors contrôleurs de domaine n'est approuvé pour la délégation non contrainte. Il s'agit d'une preuve technique pour le seul point `vuln_delegation_t4d` de la mesure 11.B.7-EE. Le test ne demande pas l'inventaire distinct `ServiceAccounts`. Sur Maester 3.0.0, `AD-DCOMP-02` reconnaît les contrôleurs par leur nom et ne distingue pas les classes de comptes de service gérés dans l'inventaire des ordinateurs. La délégation contrainte, la délégation contrainte basée sur les ressources et les systèmes hors du domaine restent hors du périmètre.
+**Ce qu'une réussite étaye.** Aucun des comptes d'utilisateur ou d'ordinateur vérifiés hors contrôleurs de domaine n'est approuvé pour la délégation non contrainte. Il s'agit d'une preuve technique pour le seul point `vuln_delegation_t4d` de la mesure 11.B.7-EE. Le test ne demande pas l'inventaire distinct `ServiceAccounts`. Si un indicateur utilisateur manque ou n’est pas booléen, vérifiez `userAccountControl`. Sans échec confirmé, le test est ignoré. La délégation contrainte, la délégation contrainte basée sur les ressources et les systèmes hors du domaine restent hors du périmètre.
 
 **Ce que signifie un échec.** Au moins un ordinateur autre qu'un contrôleur de domaine, ou un compte d'utilisateur, est approuvé pour la délégation non contrainte. Lisez les résultats des contrôles sous **What Maester found**.
 

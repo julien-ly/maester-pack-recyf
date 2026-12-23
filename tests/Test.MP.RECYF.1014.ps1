@@ -11,9 +11,11 @@
     sécurité. L'entité déclare dans Recyf.ConditionsUtilisationId les conditions d'utilisation de Microsoft Entra
     qui présentent sa charte. Le test réussit quand une stratégie d'accès conditionnel activée exige ces conditions
     de tous les utilisateurs, sur toutes les ressources, sans condition qui la restreigne et en plus de tout autre
-    contrôle, avec pour seules exclusions les comptes et les groupes d'accès d'urgence de Maester et le rôle Comptes
-    de synchronisation d'annuaire ; une stratégie qui ne les demande qu'au choix avec d'autres contrôles ne les
-    impose pas, et demande une investigation. Quand
+    contrôle, avec pour seules exclusions les comptes et les groupes d'accès d'urgence de Maester et les deux rôles
+    de synchronisation de l’annuaire ; une stratégie qui ne les demande qu'au choix avec d'autres contrôles ne les
+    impose pas, et demande une investigation. Seule une stratégie de la v1.0 peut prouver cette exigence.
+    Avant de conclure à un échec, le test cherche en beta les stratégies activées supplémentaires qui nomment
+    les conditions. Elles demandent une investigation. Quand
     les conditions d'utilisation ne peuvent pas être lues, le test décide sur les seules stratégies d'accès
     conditionnel. Une réussite étaye les deux mesures pour les personnes qui se connectent au tenant. Lire cette acceptation comme
     l'opposabilité de la charte et comme la prise de connaissance des règles est notre lecture.
@@ -65,7 +67,7 @@
     # au moins le rôle Lecteur de sécurité.
     $agreement = $null
     try {
-        $agreement = Invoke-MtGraphRequest -RelativeUri "identityGovernance/termsOfUse/agreements/$agreementId" -Select 'id', 'displayName', 'userReacceptRequiredFrequency', 'termsExpiration' -DisableCache
+        $agreement = Invoke-MtGraphRequest -RelativeUri "identityGovernance/termsOfUse/agreements/$agreementId" -Select 'id', 'displayName', 'userReacceptRequiredFrequency', 'termsExpiration'
         if (-not $agreement) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Recyf.ConditionsUtilisationId : aucune des conditions d'utilisation du tenant n'a l'ID d'objet $agreementId."
             return $null
@@ -85,7 +87,8 @@
     }
 
     try {
-        $policies = @(Invoke-MtGraphRequest -RelativeUri 'identity/conditionalAccess/policies' |
+        $v1Policies = @(Invoke-MtGraphRequest -RelativeUri 'identity/conditionalAccess/policies')
+        $policies = @($v1Policies |
                 Where-Object { @($_.grantControls.termsOfUse | ForEach-Object { ([string]$_).ToLowerInvariant() }) -contains $agreementId })
     } catch {
         if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des stratégies d''accès conditionnel a été refusée : le test demande Policy.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
@@ -121,6 +124,7 @@
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Aucun utilisateur de ce tenant n'a le nom d'utilisateur principal $($unknownUpn -join ', '), que déclare EmergencyAccessAccounts dans Maester."
         return $null
     }
+    $syncRoleIds = @('d29b2b05-8046-44ba-8758-1e26182fcf32', 'a92aed5d-d78a-4d16-b381-09adb37eb3b0')
     $rows = @(foreach ($p in $policies) {
             $users = $p.conditions.users
             $apps = $p.conditions.applications
@@ -130,11 +134,10 @@
             if (@($apps.includeApplications) -notcontains 'All' -or @($apps.excludeApplications | Where-Object { $_ }).Count -gt 0) { $why += 'pas toutes les ressources' }
             $excludedUsers = @($users.excludeUsers | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -notin $emergency })
             $excludedGroups = @($users.excludeGroups | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -notin $emergency })
-            # Microsoft recommande d'exclure le rôle Comptes de synchronisation d'annuaire, que porte le compte de Microsoft Entra Connect.
-            $excludedRoles = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -ne 'd29b2b05-8046-44ba-8758-1e26182fcf32' })
+            $excludedRoles = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -notin $syncRoleIds })
             $keptUsers = @(@($users.excludeUsers) | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $emergency }).Count
             $keptGroups = @(@($users.excludeGroups) | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $emergency }).Count
-            $sync = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -eq 'd29b2b05-8046-44ba-8758-1e26182fcf32' }).Count -gt 0
+            $sync = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $syncRoleIds }).Count -gt 0
             if ($excludedUsers.Count -gt 0 -or $excludedGroups.Count -gt 0 -or $excludedRoles.Count -gt 0) { $why += 'exclut des utilisateurs, des groupes ou des rôles' }
             if ($users.excludeGuestsOrExternalUsers) { $why += 'exclut les invités ou les utilisateurs externes' }
             $c = $p.conditions
@@ -194,13 +197,35 @@
         $left = @()
         if ($best.KeptUsers -gt 0) { $left += "$(Format-MtRecyfCount -Count $best.KeptUsers -Singular 'compte d''accès d''urgence' -Plural 'comptes d''accès d''urgence') de la configuration de Maester" }
         if ($best.KeptGroups -gt 0) { $left += "$(Format-MtRecyfCount -Count $best.KeptGroups -Singular 'groupe d''accès d''urgence' -Plural 'groupes d''accès d''urgence') de la configuration de Maester" }
-        if ($best.Sync) { $left += 'le rôle Comptes de synchronisation d''annuaire' }
+        if ($best.Sync) { $left += 'les rôles de synchronisation exclus' }
         $scopeText = if ($left) { "chaque utilisateur sauf $($left -join ' et ')" } else { 'chaque utilisateur' }
         Add-MtTestResultDetail -Result "$lead`n`nBravo. Une stratégie activée exige les conditions de $scopeText, sur toutes les ressources.`n`n$facts`n`n$table"
         return $true
     }
     if (@($rows | Where-Object { $_.State -eq 'enabled' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas encore une réussite.`n`nLes stratégies activées qui nomment les conditions laissent de côté des utilisateurs ou des connexions, ou ne les imposent qu'au choix avec d'autres contrôles (ci-dessous).`n`n$facts`n`n$table" -Investigate
+        return $null
+    }
+    # Microsoft Q&A signale que des stratégies avec un réglage en préversion peuvent manquer en v1.0. La documentation de l’API ne le précise pas.
+    try {
+        $v1Ids = @($v1Policies | ForEach-Object { [string]$_.id })
+        $beta = if ((Get-Command Get-MtConditionalAccessPolicy).Parameters.ContainsKey('StandaloneOnly')) {
+            Get-MtConditionalAccessPolicy -StandaloneOnly -ErrorAction Stop
+        } else {
+            Get-MtConditionalAccessPolicy -ErrorAction Stop
+        }
+        $preview = @($beta | Where-Object {
+                $_.state -eq 'enabled' -and $_.id -and $_.id -notin $v1Ids -and @($_.grantControls.termsOfUse) -contains $agreementId
+            } | ForEach-Object { [string]$_.displayName })
+    } catch {
+        if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des stratégies d''accès conditionnel en beta a été refusée. Le test demande Policy.Read.All.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if ($preview.Count) {
+        $names = Get-MtSafeMarkdown -Text ($preview -join ', ')
+        Add-MtTestResultDetail -Result "$lead Cette exécution demande une investigation.`n`nUne stratégie activée qui nomme ces conditions ne figure que dans Graph beta. Vérifiez sa portée et ses contrôles d’octroi. Stratégies à examiner : $names.`n`n$facts" -Investigate
         return $null
     }
     $why = if ($rows.Count -eq 0) { 'Aucune stratégie d''accès conditionnel n''exige les conditions.' } else { "Aucune stratégie d'accès conditionnel activée n'exige les conditions.`n`n$table" }

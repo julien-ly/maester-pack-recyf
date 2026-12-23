@@ -36,22 +36,32 @@
 
     $now = (Get-Date).ToUniversalTime()
     try {
-        $definitions = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/accessReviews/definitions' -Select 'id', 'displayName')
+        $definitions = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/accessReviews/definitions' -Select 'id', 'displayName', 'scope')
         $reviews = @(foreach ($d in $definitions) {
+                $principalQueries = @($d.scope.principalScopes | Where-Object { $_.query } | ForEach-Object { [string]$_.query })
+                if ($principalQueries.Count -and -not @($principalQueries | Where-Object { $_ -notmatch '(?:^|/)servicePrincipals(?:[/?]|$)' }).Count) { continue }
+                if ([string]$d.scope.query -match "\bisof\(\s*principal\s*,\s*'microsoft\.graph\.servicePrincipal'\s*\)" -and
+                    [string]$d.scope.query -notmatch "\bisof\(\s*principal\s*,\s*'microsoft\.graph\.(?:user|group)'\s*\)") { continue }
                 $instances = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/accessReviews/definitions/$($d.id)/instances" -Select 'id', 'status')
                 $ended = @($instances | Where-Object { [string]$_.status -in 'Completed', 'Applying', 'Applied' })
+                $automatic = @($instances | Where-Object { [string]$_.status -in 'AutoReviewing', 'AutoReviewed' })
+                $lastAuto = $null
                 $last = $null
-                foreach ($i in $ended) {
+                foreach ($i in ($ended + $automatic)) {
                     $decisions = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/accessReviews/definitions/$($d.id)/instances/$($i.id)/decisions" -Select 'decision', 'reviewedDateTime')
                     # Une décision compte quand elle approuve ou refuse : Non révisé, Je ne sais pas, ou une date dans le futur, ne comptent pas.
                     # Une décision par défaut, que la révision applique quand les réviseurs ne répondent pas, compte aussi : le test ne la
                     # distingue pas d'une décision d'un réviseur.
                     foreach ($decision in $decisions) {
                         $made = ConvertTo-MtRecyfUtcDate -Value $decision.reviewedDateTime
+                        if ([string]$i.status -in 'AutoReviewing', 'AutoReviewed') {
+                            if ([string]$decision.decision -in 'Approve', 'Deny' -and $made -and $made -le $now -and (-not $lastAuto -or $made -gt $lastAuto)) { $lastAuto = $made }
+                            continue
+                        }
                         if ([string]$decision.decision -in 'Approve', 'Deny' -and $made -and $made -le $now -and (-not $last -or $made -gt $last)) { $last = $made }
                     }
                 }
-                [pscustomobject]@{ Name = [string]$d.displayName; Ended = $ended.Count; Last = $last }
+                [pscustomobject]@{ Name = [string]$d.displayName; Ended = $ended.Count; LastAuto = $lastAuto; Last = $last }
             })
     } catch {
         $status = Get-MtRecyfHttpStatus -ErrorRecord $_
@@ -68,7 +78,11 @@
         Add-MtTestResultDetail -Result "$lead`n`nBravo. $(Format-MtRecyfCount -Count $recent.Count -Singular 'révision d''accès' -Plural 'révisions d''accès' -Feminine -Verb 's''est terminée', 'se sont terminées') par des décisions prises dans l'année écoulée.`n`n$table"
         return $true
     }
-    $why = if ($reviews.Count -eq 0) { 'Aucune révision d''accès n''existe dans le tenant.' } else { "Aucune révision d'accès ne s'est terminée par une décision Approuver ou Refuser prise dans l'année écoulée (50 au plus ci-dessous).`n`n$table" }
+    if (@($reviews | Where-Object { $_.LastAuto -and $_.LastAuto -ge $since }).Count) {
+        Add-MtTestResultDetail -Result "Une décision récente provient d'une instance AutoReviewing ou AutoReviewed. Vérifiez la fin de la révision et les décisions prises." -Investigate
+        return $null
+    }
+    $why = if ($reviews.Count -eq 0) { 'Aucune révision d''accès des utilisateurs trouvée.' } else { "Aucune révision d'accès ne s'est terminée par une décision Approuver ou Refuser prise dans l'année écoulée (50 au plus ci-dessous).`n`n$table" }
     Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`n$why"
     return $false
 }

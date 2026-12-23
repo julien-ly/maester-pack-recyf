@@ -14,6 +14,8 @@ Les 7 jours de la mesure sont un exemple de délai pour désactiver un compte de
 
 Le réglage commence à 14 jours, car Microsoft indique que `lastLogonTimestamp` n'est mis à jour que quand sa valeur a de 9 à 14 jours de retard sur la connexion : un ordinateur en service peut paraître inactif jusqu'à 14 jours.
 
+Avant le contrôle, le test vérifie que l’inventaire contient au moins un ordinateur et que chaque ordinateur a un état `Enabled`. À défaut, il est ignoré.
+
 **Ce qu'une réussite étaye.** Au moment de l'exécution, aucun compte d'ordinateur activé du domaine n'est resté plus longtemps que la durée déclarée sans connexion, d'après `lastLogonTimestamp`. Cet attribut n'est mis à jour qu'à un intervalle que règle `msDS-LogonTimeSyncInterval`, 14 jours par défaut moins une part aléatoire : la date lue peut retarder d'autant sur la dernière connexion. C'est une preuve technique pour 10.A.5-EI/EE, pour les comptes d'ordinateur du domaine seulement. Elle ne montre ni la revue des comptes (10.A.6-EI/EE), ni qu'un ordinateur encore utilisé est encore nécessaire, et elle ne lit pas les comptes d'utilisateur. Seul ce domaine Active Directory est lu : les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.
 
 **Interprétation.** La mesure 10.A.1-EI/EE donne des comptes individuels aux utilisateurs et aux processus automatiques : un compte d'ordinateur est lu ici comme le compte d'un processus automatique. Le contrôle repère les comptes inutilisés, faute de savoir lesquels ne sont plus nécessaires : lire l'absence de connexion comme ce signe, comme le fait `MP.RECYF.1002`, est notre lecture.

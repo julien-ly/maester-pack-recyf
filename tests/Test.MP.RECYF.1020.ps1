@@ -53,7 +53,7 @@
     $tagName, $tagValue = $EtiquetteRessourcesCritiques.Split('=', 2)
     $match = "mv-expand bagexpansion=array t = tags | where tostring(t[0]) =~ '$tagName' and tostring(t[1]) == '$tagValue'"
     try {
-        $resources = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | $match | project id = tolower(id), name, type = tolower(type), pna = tostring(properties.publicNetworkAccess), acl = tostring(properties.networkAcls.defaultAction), pe = array_length(properties.privateEndpointConnections), nics = properties.networkProfile.networkInterfaces")
+        $resources = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | $match | project id = tolower(id), name, type = tolower(type), pna = tostring(properties.publicNetworkAccess), acl = tostring(properties.networkAcls.defaultAction), pe = array_length(properties.privateEndpointConnections), nics = properties.networkProfile.networkInterfaces | order by id asc")
         $vms = @($resources | Where-Object { $_.type -eq 'microsoft.compute/virtualmachines' })
         # Les interfaces réseau des machines, avec le nombre d'adresses IP publiques de chacune. Une interface qu'une machine
         # déclare mais que la lecture ne rend pas reste inconnue : jamais une interface privée. Azure Resource Graph ne développe
@@ -61,7 +61,7 @@
         # configurations IP sont développées qu'elle n'en a est lue en partie.
         $nics = @()
         if ($vms.Count -gt 0) {
-            $nics = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'microsoft.network/networkinterfaces' | extend vm = tolower(tostring(properties.virtualMachine.id)), total = array_length(properties.ipConfigurations) | mv-expand c = properties.ipConfigurations limit 2000 | summarize pub = countif(isnotempty(tostring(c.properties.publicIPAddress.id))), seen = count(), total = max(total) by id = tolower(id), vm")
+            $nics = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'microsoft.network/networkinterfaces' | extend vm = tolower(tostring(properties.virtualMachine.id)), total = array_length(properties.ipConfigurations) | mv-expand c = properties.ipConfigurations limit 2000 | summarize pub = countif(isnotempty(tostring(c.properties.publicIPAddress.id))), seen = count(), total = max(total) by id = tolower(id), vm | order by id asc")
         }
     } catch {
         # Un refus fait ignorer le test en nommant le rôle ; toute autre erreur, comme une limitation (429), une erreur du
@@ -102,9 +102,9 @@
             [pscustomobject]@{ Name = [string]$r.name; Type = [string]$r.type; PrivateEndpoints = [int]$r.pe; State = $state }
         })
 
-    $lead = "Une réussite étaye la mesure 7.A.1-EI/EE pour les ressources Azure qui portent l'étiquette de Recyf.EtiquetteRessourcesCritiques : aucune n'a d'accès réseau public en propre. Les ressources hors des abonnements Azure que cette connexion peut lire, les ressources sans l'étiquette, et les systèmes hors d'Azure, ne sont pas lus."
+    $lead = "Une réussite étaye la mesure 7.A.1-EI/EE pour les ressources marquées par Recyf.EtiquetteRessourcesCritiques. Aucune ne présente d'accès réseau public en propre. Les ressources sans étiquette et les systèmes hors d'Azure restent hors du périmètre. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire."
     $table = "| Ressource | Type | Points de terminaison privés | Résultat |`n| --- | --- | --- | --- |`n"
-    foreach ($r in @($rows | Sort-Object State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Type) | $($r.PrivateEndpoints) | $($r.State) |`n" }
+    foreach ($r in @($rows | Sort-Object { if ($_.State -like 'Non :*') { 0 } elseif ($_.State -like 'À vérifier*') { 1 } else { 2 } }, State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Type) | $($r.PrivateEndpoints) | $($r.State) |`n" }
     if (@($rows | Where-Object { $_.State -like 'Non :*' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nAu moins une ressource étiquetée a un accès réseau public en propre (50 au plus ci-dessous).`n`n$table"
         return $false

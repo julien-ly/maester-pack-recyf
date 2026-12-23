@@ -4,13 +4,12 @@
     Exécute MT.1100 comme preuve technique pour la mesure 20.4-EE du ReCyF v2.5 de l'ANSSI.
 
     .DESCRIPTION
-    La mesure 20.4-EE demande que l'entité collecte les données de supervision et les événements de sécurité utiles
-    à la détection des scénarios principaux de menaces. MT.1100 lit les paramètres de diagnostic de Microsoft Intune
-    et réussit quand au moins l'un d'eux est configuré pour exporter la catégorie AuditLogs vers un espace de
-    travail Log Analytics, un compte de stockage ou un hub d'événements. Une réussite étaye 20.4-EE pour les journaux d'audit d'Intune : un
-    export est configuré vers une destination où la supervision peut les collecter. L'arrivée des journaux, la
-    destination, la conservation et la protection ne sont pas lues. La mesure ne vise que les entités essentielles : le test est ignoré pour une
-    entité importante, et quand Recyf.CategorieEntite ne reçoit pas de valeur.
+    Une réussite étaye la mesure 20.4-EE. Au moins un paramètre de diagnostic Intune que cette connexion peut
+    lire active AuditLogs. Le type de destination ne détermine pas le verdict. MT.1100 nomme Log Analytics, les
+    comptes de stockage et les hubs d’événements. Une autre destination peut apparaître comme Unknown. Un groupe
+    de catégories seul ne compte pas comme une entrée AuditLogs explicite. La réception effective reste hors du
+    contrôle.
+    Le test ne vise que les entités essentielles et reste sans verdict si leur catégorie est inconnue.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
@@ -49,5 +48,5 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'MT.1100' -Scope 'Les journaux des services autres que Microsoft Intune, et ce que la destination fait des journaux qu''elle reçoit, ne sont pas lus.' -Reading 'Une réussite étaye la mesure 20.4-EE pour les journaux d''audit de Microsoft Intune : un paramètre de diagnostic est configuré pour les exporter hors du service, là où la supervision peut les collecter.'
+    Invoke-MtRecyfBuiltInCheck -Id 'MT.1100' -Scope 'Les journaux des services autres que Microsoft Intune, et ce que la destination fait des journaux qu''elle reçoit, ne sont pas lus.' -Reading 'Une réussite étaye la mesure 20.4-EE. Au moins un paramètre de diagnostic Intune que cette connexion peut lire active AuditLogs. Le type de destination ne détermine pas le verdict.'
 }

@@ -119,7 +119,7 @@
       {
         "Name": "Recyf.VersionTlsMinimale",
         "Default": "aucune",
-        "Text": "Plus ancienne version de TLS que vos services Azure peuvent accepter, \"1.2\" ou \"1.3\". MP.RECYF.1021 la compare à leur version minimale."
+        "Text": "Version minimale de TLS exigée dans les réglages Azure, \"1.2\" ou \"1.3\". MP.RECYF.1021 la compare à leur version minimale."
       },
       {
         "Name": "Recyf.JoursInactiviteOrdinateurs",

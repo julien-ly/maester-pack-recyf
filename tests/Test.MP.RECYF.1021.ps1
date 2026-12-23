@@ -1,27 +1,24 @@
 ﻿function Test-MtRecyfVersionTlsMinimale {
     <#
     .SYNOPSIS
-    Vérifie, comme preuve technique pour la mesure 8.1-EI/EE du ReCyF v2.5 de l'ANSSI, que les comptes de stockage,
-    serveurs Azure SQL, applications web et espaces de noms Service Bus et Event Hubs refusent les versions de TLS
-    plus anciennes que celle que déclare l'entité.
+    Les services Azure et les emplacements App Service ont le réglage TLS minimal requis (8.1-EI/EE).
 
     .DESCRIPTION
-    La mesure 8.1-EI/EE demande que l'entité protège les accès à ses systèmes d'information effectués à travers un
-    système d'information tiers par des mécanismes de chiffrement conformes aux recommandations de l'ANSSI, comme
-    TLS. L'entité déclare dans Recyf.VersionTlsMinimale la plus ancienne version de TLS que ses services Azure
-    peuvent accepter, 1.2 ou 1.3. Le test lit par Azure Resource Graph la version minimale de TLS de ces ressources
-    et réussit quand aucune n'accepte de version plus ancienne. Avec 1.3 déclaré, un compte de stockage ou un
-    serveur Azure SQL réglé sur 1.2 demande une investigation au lieu d'un échec : 1.2 est le plus haut minimum
-    qu'on peut imposer à Azure Storage, et Microsoft ne documente pas 1.3 comme minimum imposable pour Azure SQL. Une
-    réussite étaye 8.1-EI/EE pour ces services Azure. La conformité aux recommandations de l'ANSSI n'est pas évaluée : le test ne lit que la version minimale
-    de TLS.
+    Azure Resource Graph fournit les réglages TLS minimaux du stockage, des serveurs SQL, de Service Bus, d'Event
+    Hubs, des applications web et de leurs emplacements de déploiement. Chaque emplacement a son propre réglage.
+    Une valeur inférieure est à relever même si le service a retiré le protocole. Avec Recyf.VersionTlsMinimale à
+    1.3, un minimum de 1.2 sur le stockage ou SQL demande une investigation. Azure Storage ne permet pas
+    d'imposer 1.3 et les pages du service Azure SQL ne donnent pas 1.3 comme minimum. Une valeur absente ou
+    illisible demande aussi une investigation. Le test exclut HTTP, les réglages SCM, les suites de chiffrement,
+    les domaines personnalisés, les clients et les autres services. Le résultat porte uniquement sur les
+    ressources Azure que cette connexion peut lire.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1021',
-        Title = 'Les comptes de stockage, serveurs SQL, applications web et espaces de noms Service Bus et Event Hubs d''Azure refusent les versions de TLS plus anciennes que celle que fixe l''entité (8.1-EI/EE)',
+        Title = 'Les services Azure et les emplacements App Service ont le réglage TLS minimal requis (8.1-EI/EE)',
         Product = 'azure',
         Feature = 'data-protection',
         Area = 'infrastructure',
@@ -50,7 +47,7 @@
 
     # Chaque service écrit sa version minimale à sa façon (TLS1_2, 1.2, 1.2 sous siteConfig) : le test garde le numéro.
     try {
-        $resources = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type in~ ('microsoft.storage/storageaccounts', 'microsoft.sql/servers', 'microsoft.servicebus/namespaces', 'microsoft.eventhub/namespaces', 'microsoft.web/sites') | project id = tolower(id), name, type = tolower(type), tls = case(isnotempty(properties.minimumTlsVersion), tostring(properties.minimumTlsVersion), isnotempty(properties.minimalTlsVersion), tostring(properties.minimalTlsVersion), tostring(properties.siteConfig.minTlsVersion))")
+        $resources = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type in~ ('microsoft.storage/storageaccounts', 'microsoft.sql/servers', 'microsoft.servicebus/namespaces', 'microsoft.eventhub/namespaces', 'microsoft.web/sites', 'microsoft.web/sites/slots') | project id = tolower(id), name, type = tolower(type), tls = case(isnotempty(properties.minimumTlsVersion), tostring(properties.minimumTlsVersion), isnotempty(properties.minimalTlsVersion), tostring(properties.minimalTlsVersion), tostring(properties.siteConfig.minTlsVersion)) | order by id asc")
     } catch {
         # Un refus fait ignorer le test en nommant le rôle ; toute autre erreur, comme une limitation (429), une erreur du
         # service (5xx) ou une erreur sans code, le termine en erreur, sans verdict.
@@ -64,11 +61,11 @@
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Aucun compte de stockage, serveur Azure SQL, application web, espace de noms Service Bus ou Event Hubs ne peut être lu avec cette connexion.'
         return $null
     }
-    # La version minimale de TLS d'une application web est dans sa configuration ; quand cette table ne peut pas être lue, le test est ignoré et le dit.
+    # Chaque emplacement de déploiement a son propre réglage.
     $siteTls = @{}
-    if (@($resources | Where-Object { $_.type -eq 'microsoft.web/sites' -and -not $_.tls }).Count -gt 0) {
+    if (@($resources | Where-Object { $_.type -in 'microsoft.web/sites', 'microsoft.web/sites/slots' -and -not $_.tls }).Count -gt 0) {
         try {
-            foreach ($c in @(Invoke-MtAzureResourceGraphRequest -Query "AppServiceResources | where type =~ 'microsoft.web/sites/config' | project site = tolower(tostring(split(id, '/config/')[0])), tls = case(isnotempty(properties.minTlsVersion), tostring(properties.minTlsVersion), tostring(properties.MinTlsVersion))")) {
+            foreach ($c in @(Invoke-MtAzureResourceGraphRequest -Query "AppServiceResources | where type in~ ('microsoft.web/sites/config', 'microsoft.web/sites/slots/config') | project id, site = tostring(split(tolower(id), '/config/')[0]), tls = case(isnotempty(properties.minTlsVersion), tostring(properties.minTlsVersion), tostring(properties.MinTlsVersion)) | order by id asc")) {
                 if ($c.tls) { $siteTls[$c.site] = $c.tls }
             }
         } catch {
@@ -80,41 +77,38 @@
     }
 
     $wanted = [version]$VersionTlsMinimale
-    # Azure Storage accepte TLS 1.3, qu'on ne peut pas imposer comme version minimale, et Microsoft ne documente pas TLS 1.3
-    # comme minimum imposable d'Azure SQL Database : avec 1.3 déclaré, un minimum à 1.2 y demande une vérification au
-    # lieu d'un échec. TLS 1.3 peut être imposé à Service Bus, Event Hubs et App Service.
-    $capped = 'microsoft.storage/storageaccounts', 'microsoft.sql/servers'
+    # La documentation du service Azure SQL et celle du SDK diffèrent sur le minimum 1.3.
     $rows = @(foreach ($r in $resources) {
             $raw = if ($r.tls) { [string]$r.tls } elseif ($siteTls.ContainsKey($r.id)) { [string]$siteTls[$r.id] } else { '' }
             $num = ($raw -replace '^(?i)tls', '' -replace '_', '.').Trim()
             $state = if (-not $raw -or $raw -eq 'None') {
-                'À vérifier : aucune version minimale lue, la valeur par défaut du service s''applique'
+                'À vérifier : version minimale non lue'
             } elseif ($num -notmatch '^1\.[0-3]$') {
                 "À vérifier : valeur $raw non comprise"
             } elseif ([version]$num -ge $wanted) {
                 "Oui : TLS $num"
             } elseif ($wanted -eq [version]'1.3' -and [version]$num -eq [version]'1.2' -and [string]$r.type -eq 'microsoft.storage/storageaccounts') {
                 'À vérifier : TLS 1.2, le plus haut minimum qu''on peut imposer à Azure Storage'
-            } elseif ($wanted -eq [version]'1.3' -and [version]$num -eq [version]'1.2' -and [string]$r.type -in $capped) {
-                'À vérifier : TLS 1.2 ; Microsoft ne documente pas 1.3 comme minimum imposable pour Azure SQL'
+            } elseif ($wanted -eq [version]'1.3' -and [version]$num -eq [version]'1.2' -and [string]$r.type -eq 'microsoft.sql/servers') {
+                'À vérifier : TLS 1.2. Les pages du service Azure SQL ne donnent pas 1.3 comme minimum'
             } else {
-                "Non : TLS $num"
+                "Non : TLS $num, réglage à relever"
             }
             [pscustomobject]@{ Name = [string]$r.name; Type = [string]$r.type; State = $state }
         })
 
-    $lead = "Une réussite étaye la mesure 8.1-EI/EE pour les comptes de stockage, serveurs SQL, applications web et espaces de noms Service Bus et Event Hubs d'Azure lus : aucun n'accepte de version de TLS plus ancienne que Recyf.VersionTlsMinimale. Les ressources hors des abonnements Azure que cette connexion peut lire, les autres types de ressources, et les systèmes hors d'Azure, ne sont pas lus."
+    $lead = "Une réussite étaye la mesure 8.1-EI/EE. Chaque minimum TLS lu atteint Recyf.VersionTlsMinimale. Le test ne vérifie aucune négociation TLS. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire."
     $table = "| Ressource | Type | Résultat |`n| --- | --- | --- |`n"
-    foreach ($r in @($rows | Sort-Object State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Type) | $(Get-MtSafeMarkdown -Text $r.State) |`n" }
+    foreach ($r in @($rows | Sort-Object { if ($_.State -like 'Non :*') { 0 } elseif ($_.State -like 'À vérifier*') { 1 } else { 2 } }, State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Type) | $(Get-MtSafeMarkdown -Text $r.State) |`n" }
     $facts = "Déclarée : TLS $VersionTlsMinimale ; lues : $(Format-MtRecyfCount -Count $rows.Count -Singular 'ressource' -Plural 'ressources' -Feminine)."
     if (@($rows | Where-Object { $_.State -like 'Non :*' }).Count -gt 0) {
-        Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nAu moins une ressource accepte une version de TLS plus ancienne (50 au plus ci-dessous).`n`n$facts`n`n$table"
+        Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nRéglage TLS à relever sur au moins une ressource (50 au plus ci-dessous).`n`n$facts`n`n$table"
         return $false
     }
     if (@($rows | Where-Object { $_.State -like 'À vérifier*' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas encore une réussite.`n`nAu moins une ressource est à vérifier (À vérifier ci-dessous).`n`n$facts`n`n$table" -Investigate
         return $null
     }
-    Add-MtTestResultDetail -Result "$lead`n`nBravo. Aucune ressource lue n'accepte de version de TLS plus ancienne que TLS $VersionTlsMinimale.`n`n$facts`n`n$table"
+    Add-MtTestResultDetail -Result "$lead`n`nBravo. Chaque minimum configuré atteint au moins TLS $VersionTlsMinimale.`n`n$facts`n`n$table"
     return $true
 }

@@ -14,7 +14,7 @@ Le test ne demande aucune licence ; sa lecture demande le rôle Reader sur les a
 "GlobalSettings": { "Recyf.EtiquetteRessourcesCritiques": "<Nom>=<Valeur>" }
 ```
 
-**Ce qu'une réussite étaye.** Les ressources Azure que l'entité marque comme critiques n'ont pas d'accès réseau public en propre : aucune adresse IP publique sur une machine virtuelle, et l'accès au réseau public désactivé sur les autres ressources. Ne sont pas lus : les autres systèmes d'information de l'entité, que la mesure vise tous, le cloisonnement entre zones à l'intérieur d'Azure, ce qui atteint les points de terminaison privés, et ce qui publie une ressource par un autre service, comme un équilibreur de charge ou une passerelle. C'est une preuve technique pour 7.A.1-EI/EE, pour les ressources Azure étiquetées. Les ressources hors des abonnements Azure que cette connexion peut lire, les ressources sans l'étiquette, et les systèmes hors d'Azure, ne sont pas lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 7.A.1-EI/EE pour les ressources marquées par Recyf.EtiquetteRessourcesCritiques. Aucune ne présente d'accès réseau public en propre. Les ressources sans étiquette et les systèmes hors d'Azure restent hors du périmètre. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire. Avec le rôle Reader sur un seul groupe de ressources, même un abonnement visible peut ne livrer qu'une partie de son inventaire. Un refus 401 ou 403 d'Azure Resource Graph fait ignorer le test. Les autres erreurs, dont une limitation ou un délai dépassé, donnent Error.
 
 **Interprétation.** La mesure demande que l'entité cloisonne ses systèmes d'information vis-à-vis des autres, systèmes tiers compris, par exemple par un cloisonnement logique. Le test montre que les ressources étiquetées n'ont pas d'accès au réseau public en propre : lire cette absence comme un cloisonnement logique vis-à-vis d'Internet, et donc des systèmes tiers, est notre lecture. Elle ne dit pas comment ces ressources sont séparées des autres systèmes de l'entité.
 
@@ -28,6 +28,7 @@ Désactivez l'accès au réseau public de chaque ressource étiquetée et atteig
 
 - [ANSSI, ReCyF v2.5 du 17/03/2026, document de travail : objectif 7, mesure 7.A.1-EI/EE](https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf)
 - [Points de terminaison privés (Azure Private Link)](https://learn.microsoft.com/azure/private-link/private-endpoint-overview)
+- [Autorisations dans Azure Resource Graph](https://learn.microsoft.com/azure/governance/resource-graph/overview#permissions-in-azure-resource-graph)
 
 <!--- Results --->
 %TestResult%

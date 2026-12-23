@@ -5,24 +5,22 @@
     ReCyF v2.5 de l'ANSSI.
 
     .DESCRIPTION
-    Les mesures 9.3-EI/EE et 9.4-EE demandent des mesures organisationnelles ou techniques qui empêchent la
-    connexion aux systèmes d'information des ressources matérielles autres que celles que l'entité autorise
-    (9.1-EI/EE) ou, pour une entité essentielle, que celles dont elle assure la gestion (9.2-EE). CIS.M365.5.2.2.9
-    réussit quand une stratégie d'accès conditionnel activée exige un appareil conforme, ou joint hybride, pour tous
-    les utilisateurs dans toutes les applications cloud ; CIS.M365.5.1.4.1 quand seuls des utilisateurs ou des
-    groupes choisis, ou personne, peuvent joindre des appareils à Microsoft Entra ID ; CIS.M365.5.2.2.10 quand une
-    stratégie exige un appareil conforme, ou joint hybride, pour inscrire les informations de sécurité. Une réussite
-    étaye 9.3-EI/EE et 9.4-EE pour les applications cloud de Microsoft. Les exclusions d'utilisateurs, de groupes
-    et de types d'invités ou d'utilisateurs externes ne changent pas le verdict. CIS.M365.5.2.2.9 ignore les
-    exclusions d'applications en CIS v7. En CIS v8, il renvoie Investigate si les seules stratégies qui remplissent
-    les autres conditions excluent des applications par identifiant ou par filtre d'exclusion.
+    Une réussite étaye les mesures 9.3-EI/EE et 9.4-EE. La jonction des appareils est restreinte. Les stratégies
+    d’accès et d’inscription retiennent la conformité, éventuellement avec la jonction hybride, sous OR. Le
+    verdict CIS v7 ne tient compte ni des forces d’authentification, ni des conditions d’utilisation, ni des
+    contrôles personnalisés, ni des applications exclues. CIS.M365.5.2.2.9 et CIS.M365.5.2.2.10 exigent OR même
+    pour un seul contrôle intégré. AND avec compliantDevice seul échoue, tout comme la jonction hybride seule.
+    Une autre voie d'accès hors de builtInControls reste possible. Les exclusions d’utilisateurs ou de groupes
+    ne changent pas le verdict. En CIS v8, 5.2.2.9 demande une investigation si toutes les stratégies retenues
+    excluent des applications par ID ou par filtre d’exclusion. Le test ne lit ni le réseau ni la liste des
+    équipements autorisés.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1024',
-        Title = 'L''accès demande un appareil conforme ou joint hybride, la jonction d''appareils à Microsoft Entra ID est restreinte, et les informations de sécurité s''inscrivent depuis un appareil conforme (9.3-EI/EE, 9.4-EE)',
+        Title = 'Les stratégies d''accès conditionnel retiennent la conformité de l''appareil et la jonction est restreinte (9.3-EI/EE, 9.4-EE)',
         Product = 'entra',
         Feature = 'conditional-access',
         Area = 'access-control',
@@ -39,5 +37,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.9', 'CIS.M365.5.1.4.1', 'CIS.M365.5.2.2.10' -Reading 'Une réussite étaye les mesures 9.3-EI/EE et 9.4-EE pour les applications cloud de Microsoft : les stratégies exigent un appareil conforme ou joint hybride, pour l''accès et pour l''inscription des informations de sécurité, et seuls les utilisateurs choisis peuvent joindre des appareils.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.9', 'CIS.M365.5.1.4.1', 'CIS.M365.5.2.2.10' -Reading 'Une réussite étaye les mesures 9.3-EI/EE et 9.4-EE. La jonction des appareils est restreinte. Les stratégies d''accès et d''inscription retiennent la conformité, éventuellement avec la jonction hybride, sous OR. Le verdict CIS v7 ne tient compte ni des forces d''authentification, ni des conditions d''utilisation, ni des contrôles personnalisés, ni des applications exclues.'
 }

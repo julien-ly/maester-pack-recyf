@@ -36,8 +36,18 @@
     param()
 
     # AD-SPN-12 réussit quand le compte Administrateur intégré n'est pas lu : le test est ignoré à la place.
-    $adState = Get-MtADDomainState -Categories @('Domain', 'Users')
-    if ($null -ne $adState -and @($adState.Users | Where-Object { [string]$_.SID -like '*-500' }).Count -eq 0) {
+    try {
+        $adState = Get-MtADDomainState -Categories @('Domain', 'Users') -ErrorAction Stop
+    } catch {
+        $code = Get-MtRecyfHttpStatus -ErrorRecord $_
+        if ($code -in 401, 403 -or (-not $code -and ($_.Exception -is [UnauthorizedAccessException] -or
+                $_.Exception.Message -match 'Access (is )?denied|insufficient access rights|accès refusé|Unauthorized|Forbidden|\b(401|403)\b'))) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Vérifiez les autorisations de lecture dans Active Directory dans le README du pack.'
+            return $null
+        }
+        throw
+    }
+    if (@($adState.Users | Where-Object { [string]$_.SID -like '*-500' }).Count -eq 0) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Le compte Administrateur intégré du domaine, d''identifiant relatif 500, n''a pas pu être lu, et AD-SPN-12 réussirait sans rien lire.'
         return $null
     }

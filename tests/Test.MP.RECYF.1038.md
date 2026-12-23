@@ -12,7 +12,10 @@ La mesure 12.2-EE du ReCyF v2.5 de l'ANSSI dit :
 
 Elle ne vise que les entités essentielles.
 
-Ce test exécute le contrôle intégré [CIS.M365.8.6.1](https://maester.dev/docs/tests/CIS.M365.8.6.1) et rapporte son verdict. Ce contrôle réussit quand la stratégie de messagerie globale de Microsoft Teams, et elle seule, laisse les utilisateurs signaler des problèmes de sécurité (`AllowSecurityEndUserReporting`), et que la stratégie des soumissions envoie à une adresse de l'organisation les messages signalés comme courrier indésirable, comme légitimes ou comme hameçonnage, ainsi que les messages de Teams signalés, plutôt qu'à Microsoft : il échoue quand `ReportChatMessageEnabled` vaut `True` ou que `ReportChatMessageToCustomizedAddressEnabled` vaut `False`. Le test demande une connexion à Exchange Online et à Microsoft Teams.
+Ce test reprend le verdict de [CIS.M365.8.6.1](https://maester.dev/docs/tests/CIS.M365.8.6.1). Il demande une connexion à Exchange Online et à Microsoft Teams. Le contrôle lit uniquement la stratégie de messagerie globale de Teams pour `AllowSecurityEndUserReporting`. La stratégie de signalement doit activer les destinations personnalisées pour les courriers indésirables, légitimes et d’hameçonnage et pour les messages Teams. L’envoi des signalements Teams à Microsoft (`ReportChatMessageEnabled`) fait échouer le contrôle sur les deux versions.
+
+- Maester 3.0.0 vérifie que les trois adresses Outlook sont renseignées. Pour Teams, il vérifie `ReportChatMessageToCustomizedAddressEnabled` sans lire l’adresse. Il ne compare pas les destinations et ne vérifie pas si les signalements Outlook vont aussi à Microsoft.
+- Maester 3.1.0-rc04 exige une seule et même adresse de boîte pour les quatre types de signalements, y compris `ReportChatMessageAddresses`. Pour Outlook, il exige aussi que `EnableReportToMicrosoft` soit désactivé.
 
 Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de valeur, et pour une entité importante (`EI`), que la mesure ne vise pas. Déclarez-le dans les `GlobalSettings` de `maester-config.json` :
 
@@ -20,9 +23,9 @@ Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de 
 "GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
 ```
 
-**Ce qu'une réussite étaye.** Les employés ont un moyen simple de signaler les messages suspects, depuis Outlook et Microsoft Teams, et le routage des signalements vers une adresse de l'organisation est configuré ; leur arrivée n'est pas observée. C'est une preuve technique pour 12.2-EE, pour les employés et les messages seulement, et, dans Microsoft Teams, pour les utilisateurs de la stratégie de messagerie globale : les autres stratégies de messagerie de Teams ne sont pas lues. Ne sont pas lus non plus : les signalements des clients et des usagers, des prestataires et des fournisseurs, que la mesure nomme aussi, les événements suspects qui ne sont pas des messages, et les canaux autres qu'Outlook et Microsoft Teams.
+**Ce qu'une réussite étaye.** La stratégie active les destinations personnalisées pour les signalements des employés dans Outlook et Teams. Aucune des deux versions ne vérifie la règle d’acheminement ni la livraison. Une règle désactivée peut empêcher la livraison.
 
-**Ce que signifie un échec.** Les utilisateurs ne peuvent pas signaler de problème de sécurité dans Microsoft Teams, ou les messages signalés ne vont pas seulement à une adresse de l'organisation. Le contrôle suit le CIS : il échoue aussi quand les messages de Teams signalés vont à Microsoft et à la boîte de signalement de l'organisation, réglage par défaut selon Microsoft, alors que les signalements arrivent bien à l'organisation dans ce cas. Lisez le résultat du contrôle sous **What Maester found**.
+**Ce que signifie un échec.** Un réglage de la stratégie de messagerie globale Teams ou de la stratégie de signalement ne respecte pas le contrôle CIS v7.
 
 #### Correction
 

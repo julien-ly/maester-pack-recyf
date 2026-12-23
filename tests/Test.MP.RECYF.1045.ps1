@@ -7,7 +7,7 @@
     La mesure 18.1-EE demande que l'entité n'installe et ne conserve sur ses systèmes d'information que les
     ressources logicielles nécessaires à ses activités, et 18.2-EE traite le cas où une ressource ne peut être ni
     désactivée ni désinstallée. AD-DC-02 lit la configuration du serveur SMB de chaque contrôleur de domaine par la
-    communication à distance PowerShell et réussit quand SMBv1 est désactivé sur tous ceux qui répondent. Une
+    communication à distance PowerShell dans la forêt. Une réponse manquante empêche une réussite. Une
     réussite étaye 18.1-EE pour un composant des contrôleurs de domaine. Lire SMBv1, que Microsoft déprécie, comme
     une ressource logicielle non nécessaire est notre lecture. La mesure ne vise que les entités essentielles : le
     test est ignoré pour une entité importante, et quand Recyf.CategorieEntite ne reçoit pas de valeur.
@@ -17,7 +17,7 @@
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1045',
-        Title = 'SMBv1 est désactivé sur chaque contrôleur de domaine qui répond par la communication à distance PowerShell (18.1-EE)',
+        Title = 'SMBv1 est désactivé sur chaque contrôleur de domaine recensé dans la forêt (18.1-EE)',
         Product = 'ad',
         Feature = 'domain-controllers',
         Area = 'infrastructure',
@@ -49,5 +49,44 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'AD-DC-02' -Reading 'Une réussite étaye la mesure 18.1-EE pour un composant des contrôleurs de domaine : SMBv1 est désactivé sur tous ceux qui ont répondu.'
+    try {
+        $adState = Get-MtADDomainState -Categories @('DomainControllers', 'SmbConfigurations') -ErrorAction Stop
+    } catch {
+        $code = Get-MtRecyfHttpStatus -ErrorRecord $_
+        if ($code -in 401, 403 -or (-not $code -and ($_.Exception -is [UnauthorizedAccessException] -or
+                $_.Exception.Message -match 'Access (is )?denied|insufficient access rights|accès refusé|Unauthorized|Forbidden|\b(401|403)\b'))) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Vérifiez les autorisations de lecture dans Active Directory dans le README du pack.'
+            return $null
+        }
+        throw
+    }
+    $known = @($adState.DomainControllers | Where-Object { $_ })
+    $configs = @($adState.SmbConfigurations | Where-Object { $_ })
+    if (-not $configs.Count -or (-not $known.Count -and $true -notin $configs.EnableSMB1Protocol)) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Aucun inventaire de contrôleurs ou aucune configuration SMB exploitable.'
+        return $null
+    }
+    # Seul un nom court unique dans la forêt peut remplacer le nom DNS.
+    $aliases = @{}
+    foreach ($dc in $known) {
+        $names = @($dc.Name, ([string]$dc.DnsHostName).Split('.')[0] | Where-Object { $_ } | Sort-Object -Unique)
+        foreach ($name in $names) { $aliases[$name] = 1 + [int]$aliases[$name] }
+    }
+    $answered = @($configs | Where-Object { $_.DCName -and $_.EnableSMB1Protocol -is [bool] } | ForEach-Object { ([string]$_.DCName).TrimEnd('.') })
+    $missing = @(foreach ($dc in $known) {
+        $dns = ([string]$dc.DnsHostName).TrimEnd('.')
+        if ($dns -and $dns.Contains('.') -and $dns -in $answered) { continue }
+        $matched = $false
+        foreach ($response in $answered) {
+            if ($dns -and $response.Contains('.')) { continue }
+            $short = $response.Split('.')[0]
+            if ($aliases[$short] -eq 1 -and $short -in $dc.Name, $dns.Split('.')[0]) { $matched = $true; break }
+        }
+        if (-not $matched) { $dc }
+    })
+    $check = @{ Id = 'AD-DC-02'; Scope = 'Le test se limite aux contrôleurs recensés dans la forêt.'; Reading = 'Une réussite étaye la mesure 18.1-EE pour SMBv1. Chaque contrôleur recensé a répondu et SMBv1 était désactivé.' }
+    if ($missing.Count) {
+        $check.LocalCheck = [pscustomobject]@{ Id = 'SMB'; Result = 'Investigate'; Body = 'Vérifiez les contrôleurs dont la configuration SMB manque.' }
+    }
+    Invoke-MtRecyfBuiltInCheck @check
 }

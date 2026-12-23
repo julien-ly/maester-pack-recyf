@@ -5,14 +5,16 @@
     Azure est protégée par Azure Backup, quand l'entité déclare ce périmètre.
 
     .DESCRIPTION
-    La mesure 13.1-EI/EE demande que l'entité définisse et mette en œuvre des procédures de sauvegarde et de
-    restauration de ses systèmes d'information et de leurs données. L'entité déclare dans Recyf.PerimetresSauvegarde
-    les périmètres qu'elle protège avec Azure Backup. Pour AzureVirtualMachines, le test lit par Azure Resource
-    Graph les machines virtuelles et les éléments Azure Backup des coffres Recovery Services, et réussit quand
-    chaque machine a un élément actif protégé dont la dernière sauvegarde est terminée ; un ancien élément arrêté ne
-    la fait pas échouer, mais une machine sans élément actif, ou un élément actif en erreur, la fait échouer. Une réussite étaye 13.1-EI/EE pour
-    les machines virtuelles Azure. Lire cette couverture comme la mise en œuvre de la procédure de sauvegarde est
-    notre lecture ; la restauration n'est pas lue.
+    Quand Recyf.PerimetresSauvegarde contient AzureVirtualMachines, Azure Resource Graph fournit les machines
+    virtuelles et leurs éléments de sauvegarde des coffres Recovery Services. Une machine réussit avec un élément
+    actif Protected dont la dernière sauvegarde vaut Completed, CompletedWithWarnings ou Healthy sans sélection
+    de disques signalée. Une liste d'exclusion non vide ou toute liste d'inclusion laisse la couverture à
+    vérifier. Un élément arrêté, en pause ou suspendu ne l'emporte jamais sur un élément actif. L'absence
+    d'élément, une protection seulement arrêtée, une erreur de protection ou le dernier échec de sauvegarde font
+    échouer le test. Sinon, une configuration en cours, un état inconnu ou une sauvegarde sélective demandent une
+    investigation. Le tableau affiche lastBackupTime pour 50 éléments actifs au plus, sans juger l'ancienneté.
+    Les autres outils, les coffres Backup et les données de Microsoft 365 restent hors du périmètre. Le résultat
+    porte uniquement sur les ressources Azure que cette connexion peut lire.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
@@ -46,12 +48,12 @@
         return $null
     }
 
-    $lead = "Une réussite étaye la mesure 13.1-EI/EE pour les machines virtuelles Azure, quand Recyf.PerimetresSauvegarde les déclare : chaque machine a un élément de sauvegarde Azure Backup actif, protégé, dont la dernière sauvegarde est terminée ; un ancien élément arrêté ne la fait pas échouer. Les abonnements que cette connexion Azure ne peut pas lire, les coffres de sauvegarde d'Azure Backup, les sauvegardes faites avec d'autres outils et les données de Microsoft 365 ne sont pas lus."
+    $lead = "Une réussite étaye la mesure 13.1-EI/EE pour les VM de Recyf.PerimetresSauvegarde. Chacune a un élément protégé avec une sauvegarde terminée sans exclusion de disque signalée. Aucun seuil d'ancienneté n'est déclaré. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire."
 
     # Les machines virtuelles Azure et leurs éléments Azure Backup, par Azure Resource Graph.
     try {
-        $vms = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'microsoft.compute/virtualmachines' | project id = tolower(id)")
-        $items = @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | where tostring(properties.backupManagementType) == 'AzureIaasVM' | project vm = tolower(tostring(properties.sourceResourceId)), state = tostring(properties.protectionState), lastStatus = tostring(properties.lastBackupStatus)")
+        $vms = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'microsoft.compute/virtualmachines' | project id = tolower(id) | order by id asc")
+        $items = @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | where tostring(properties.backupManagementType) == 'AzureIaasVM' | project id, vm = tolower(tostring(properties.sourceResourceId)), state = tostring(properties.protectionState), lastStatus = tostring(properties.lastBackupStatus), lastTime = tostring(properties.lastBackupTime), disks = properties.extendedProperties.diskExclusionProperties | order by id asc")
     } catch {
         # Un refus fait ignorer le test en nommant le rôle ; toute autre erreur, comme une limitation (429), une erreur du
         # service (5xx) ou une erreur sans code, le termine en erreur, sans verdict.
@@ -66,32 +68,41 @@
         return $null
     }
 
-    # Chaque machine est jugée sur ses éléments actifs ; un élément dont la protection est arrêtée, en pause ou suspendue
-    # (ProtectionStopped, ProtectionPaused, BackupsSuspended) ne l'emporte jamais sur un élément actif. Parmi les éléments
-    # actifs : protégée quand l'un est Protected avec une dernière sauvegarde terminée (le lab a montré Completed lors des
-    # essais du pack NIS2, le 13 décembre 2026 ; Microsoft documente Healthy) ; sinon en erreur de protection (ProtectionError) ; sinon en échec quand la dernière sauvegarde a
-    # échoué ; sinon en cours de configuration (IRPending, ou Protected sans sauvegarde terminée) ; sinon d'état inconnu,
-    # comme Invalid. Sans élément actif : protection arrêtée quand un élément arrêté existe, sinon sans élément de sauvegarde.
+    # Une liste d'inclusion peut omettre des disques, même si elle est vide.
     $stoppedStates = 'ProtectionStopped', 'ProtectionPaused', 'BackupsSuspended'
-    $counts = [ordered]@{ ok = 0; missing = 0; stopped = 0; error = 0; failed = 0; setting = 0; unknown = 0 }
+    $counts = [ordered]@{ ok = 0; missing = 0; stopped = 0; error = 0; failed = 0; setting = 0; unknown = 0; selective = 0 }
+    $dates = [System.Collections.Generic.List[object]]::new()
     foreach ($vm in $vms) {
         $mine = @($items | Where-Object { $_.vm -eq $vm.id })
         $active = @($mine | Where-Object { $_.state -notin $stoppedStates })
-        if (@($active | Where-Object { $_.state -eq 'Protected' -and $_.lastStatus -in 'Completed', 'CompletedWithWarnings', 'Healthy' }).Count) { $counts.ok++ }
+        $completed = @($active | Where-Object { $_.state -eq 'Protected' -and $_.lastStatus -in 'Completed', 'CompletedWithWarnings', 'Healthy' })
+        $full = @($completed | Where-Object { -not $_.disks -or ($_.disks.isInclusionList -eq $false -and @($_.disks.diskLunList | Where-Object { $null -ne $_ }).Count -eq 0) })
+        if ($full.Count) { $counts.ok++ }
+        elseif ($completed.Count) { $counts.selective++ }
         elseif (@($active | Where-Object { $_.state -eq 'ProtectionError' }).Count) { $counts.error++ }
         elseif (@($active | Where-Object { $_.lastStatus -in 'Failed', 'Unhealthy' }).Count) { $counts.failed++ }
         elseif (@($active | Where-Object { $_.state -eq 'IRPending' -or ($_.state -eq 'Protected' -and $_.lastStatus -in '', 'IRPending', 'InProgress') }).Count) { $counts.setting++ }
         elseif ($active.Count) { $counts.unknown++ }
         elseif ($mine.Count) { $counts.stopped++ }
         else { $counts.missing++ }
+        foreach ($item in $active) {
+            $dates.Add([pscustomobject]@{ Vm = ([string]$vm.id -split '/')[-1]; Date = [string]$item.lastTime })
+        }
     }
-    $table = "| Machines virtuelles | Protégées | Sans élément de sauvegarde | Protection arrêtée | Erreur de protection | Dernière sauvegarde en échec | En cours de configuration | État inconnu |`n| --- | --- | --- | --- | --- | --- | --- | --- |`n| $($vms.Count) | $($counts.ok) | $($counts.missing) | $($counts.stopped) | $($counts.error) | $($counts.failed) | $($counts.setting) | $($counts.unknown) |`n"
+    $table = "| Machines virtuelles | Protégées | Sans élément de sauvegarde | Protection arrêtée | Erreur de protection | Dernière sauvegarde en échec | En cours de configuration | État inconnu | Disques à vérifier |`n| --- | --- | --- | --- | --- | --- | --- | --- | --- |`n| $($vms.Count) | $($counts.ok) | $($counts.missing) | $($counts.stopped) | $($counts.error) | $($counts.failed) | $($counts.setting) | $($counts.unknown) | $($counts.selective) |`n"
+    if ($dates.Count) {
+        $table += "`n| VM | Dernière sauvegarde par élément actif (50 au plus, ancienneté non évaluée) |`n| --- | --- |`n"
+        foreach ($row in @($dates | Sort-Object Date, Vm | Select-Object -First 50)) {
+            $when = if ($row.Date) { Get-MtSafeMarkdown -Text $row.Date } else { '-' }
+            $table += "| $(Get-MtSafeMarkdown -Text $row.Vm) | $when |`n"
+        }
+    }
     if ($counts.missing + $counts.stopped + $counts.error + $counts.failed -gt 0) {
         Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`nAu moins une machine virtuelle n'a aucun élément de sauvegarde actif et sain : aucun élément, protection seulement arrêtée, erreur de protection ou dernière sauvegarde en échec.`n`n$table"
         return $false
     }
-    if ($counts.setting + $counts.unknown -gt 0) {
-        Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas encore une réussite : investiguez.`n`nAu moins une machine virtuelle n'a pas encore de sauvegarde terminée, ou a un élément de sauvegarde dans un état que le test ne sait pas lire.`n`n$table" -Investigate
+    if ($counts.setting + $counts.unknown + $counts.selective -gt 0) {
+        Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas encore une réussite : investiguez.`n`nVérifiez les machines en cours de configuration, celles dont l'état est inconnu et celles dont la sauvegarde sélectionne des disques.`n`n$table" -Investigate
         return $null
     }
     Add-MtTestResultDetail -Result "$lead`n`nBravo. Chaque machine virtuelle est protégée par Azure Backup.`n`n$table"

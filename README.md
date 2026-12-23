@@ -34,17 +34,17 @@ Les rattachements de ce pack valent pour la version 2.5 et seront à refaire sur
 
 L'ANSSI n'a ni réalisé, ni relu, ni approuvé ce pack : il est l'œuvre de son auteur, qui en répond seul.
 
-**Validation.** Vérifié avec `Test-MtPack` (valide, risque Low), avec Maester 3.0.0. Le 16 décembre 2026, après les
-corrections de deux relectures, les 50 tests ont été exécutés en délégué et en mode application, sur un tenant
-Microsoft 365 réel utilisé comme lab, et les tests d'Active Directory sur un domaine Active Directory de lab, avec un
-compte du domaine sans privilège : 42 d'entre eux ont rendu au moins un verdict dans ces exécutions. `MP.RECYF.1014`
-et `MP.RECYF.1044`, corrigés ensuite, ont été relancés seuls sur leur code final. Le mode application n'avait ni
-connexion à Azure DevOps ou à Microsoft Teams, ni rôle sur l'abonnement Azure du lab ; GitHub n'était connecté dans
-aucun des deux modes. Une première série d'exécutions, le 15 décembre 2026, avait précédé la première relecture, et
-une deuxième, dans la nuit du 16, la seconde. Les 37 tests ajoutés en 0.3.0 partent de la logique de tests du
-[pack NIS2](https://github.com/julien-ly/maester-pack-nis2) v0.3.0, et les corrections des relectures en ont changé
-une partie. La section [Vérification](#vérification) dit, test par test, ce qui diffère du test d'origine, ce que ces
-exécutions ont montré et ce qui n'a été lu que dans le code.
+**Validation.** La version 0.3.2 a été vérifiée sur données simulées avec Maester 3.0.0 et 3.1.0-rc04.
+Les essais délégués du 22 décembre ont porté sur une copie antérieure de cette version avec Maester 3.0.0.
+Le 23 décembre, nous avons relancé huit des tests modifiés depuis, avec Microsoft Graph et Azure. Les
+observations du 16 décembre concernent la version 0.3.0. Les contrôles locaux ajoutés en 0.3.1 ont changé les
+tests 1026, 1037 et 1039. Les modifications AD restent à vérifier sur un domaine réel. Voir
+[Vérification](#vérification).
+
+Le pack examine séparément chaque entrée de `Diagnostics` du contrôle appelé. Seul le préfixe exact
+`ERROR:` (majuscules suivies d’une espace après les deux-points) transforme `Passed` en `Error`.
+Un échec reste un échec et mentionne le diagnostic. Une commande indisponible invite à vérifier la
+connexion et les rôles du service.
 
 ## À qui s'applique le ReCyF
 
@@ -213,9 +213,9 @@ sur la connexion.
   texte du résultat, la raison ou le message d'erreur donne le résultat de chaque contrôle. Le texte du résultat
   commence par ce qu'une réussite étaye et une phrase sur ce que l'exécution ne lit pas, comme les identités hors du
   tenant Microsoft Entra, les appareils que Microsoft Intune ne gère pas ou, pour les tests d'Active Directory, ce
-  qui est hors du domaine. Quatorze tests, `MP.RECYF.1014` à `MP.RECYF.1016`, `MP.RECYF.1018` à `MP.RECYF.1021`,
+  qui est hors du domaine, sauf la forêt pour 1045. Quatorze tests, `MP.RECYF.1014` à `MP.RECYF.1016`, `MP.RECYF.1018` à `MP.RECYF.1021`,
   `MP.RECYF.1032`, `MP.RECYF.1033`, `MP.RECYF.1035`, `MP.RECYF.1041`, `MP.RECYF.1043`, `MP.RECYF.1044` et
-  `MP.RECYF.1046`, n'exécutent aucun contrôle intégré : aucun contrôle de Maester 3.0.0 ne lit ce qu'ils lisent, donc
+  `MP.RECYF.1046`, n'exécutent aucun contrôle intégré : aucun contrôle de Maester 3.0.0 n’évalue leur condition, donc
   ils lisent le tenant eux-mêmes, par les fonctions qu'exporte Maester, et leur texte de résultat commence de la même
   façon. Leurs erreurs de lecture se lisent par la même fonction : un refus d'accès (401, 403) fait ignorer le test
   en nommant ce qui manque ; une limitation (429), une erreur du service (5xx) ou une erreur sans code, comme un
@@ -258,10 +258,10 @@ la correspondance reste à mettre à jour. Des métadonnées absentes ou incohé
 conclure. En particulier, le seul réglage Teams ne suffit pas pour conclure sur Outlook. Les vérifications locales
 comptent autant que les contrôles intégrés pour déterminer le résultat du test.
 
-Sur Maester 3.0.0, un anneau affecté seulement par exclusion peut compter dans le résultat natif de 1017. Le pack
-peut alors demander une investigation, même si un autre anneau est correctement affecté. Pour 1048, le pack
-vérifie lui-même les paramètres de diagnostic multiples, car la version 3.0.0 peut valider une catégorie
-désactivée par deux paramètres.
+Avec Maester 3.0.0, le test 1017 confirme qu’un anneau inclus respecte le délai avant de retenir une
+réussite. Avec plusieurs paramètres de diagnostic, 1048 vérifie directement les catégories sur les deux versions.
+Un clone de la branche `main` de Maester peut encore annoncer la version 3.0.0 malgré les corrections du code.
+Dans ce cas, 1042 reste ignoré et 1017 vérifie aussi les affectations des anneaux.
 
 ## Contrôles rattachés
 
@@ -288,6 +288,8 @@ Exécute [`DISA.V-270204`](https://maester.dev/docs/tests/DISA.V-270204), un con
 **Ce que vérifie le contrôle.** Aucun compte d'utilisateur activé, membre ou invité, n'est resté plus de
 `Recyf.JoursInactivite` jours sans tentative de connexion interactive, ou ne s'est jamais connecté et a été créé
 avant. Les comptes d'accès d'urgence ne sont pas exclus.
+
+Le test est ignoré si la recherche des utilisateurs activés ne renvoie aucun compte ou si `accountEnabled` manque.
 
 **Ce qu'une réussite étaye.** Au moment de l'exécution, parmi les comptes activés qui ont une date de dernière
 tentative de connexion interactive, même échouée, ou une date de création, aucun n'est resté sans tentative plus
@@ -333,6 +335,8 @@ Exécute [`MT.1008`](https://maester.dev/docs/tests/MT.1008). Entités essentiel
 parmi ses contrôles d'octroi, pour tous les utilisateurs ou pour 14 rôles d'administration de l'annuaire, et vise la
 Windows Azure Service Management API, les Microsoft Admin Portals ou toutes les applications cloud.
 
+Le test vérifie d’abord que les stratégies d’accès conditionnel sont lisibles. Un refus fait ignorer le test et les autres erreurs arrêtent le contrôle.
+
 **Ce qu'une réussite étaye.** Les connexions à la gestion Azure ou aux portails d'administration exigent
 l'authentification multifacteur, sauf si la stratégie l'offre en alternative à un autre contrôle. Ne sont pas
 évalués : le facteur de connaissance, les exclusions et les conditions de la stratégie, et la façon dont ses
@@ -376,8 +380,9 @@ Exécute [`CIS.M365.1.2.2`](https://maester.dev/docs/tests/CIS.M365.1.2.2), par 
 
 **Ce que vérifie le contrôle.** Aucun compte de boîte partagée que Microsoft Graph renvoie n'est activé. Ignoré quand
 le tenant n'a pas de boîte partagée. Le contrôle ne compte pas un compte que Graph ne renvoie pas : le test rapproche
-d'abord chaque boîte de son compte, et demande une investigation, sans exécuter le contrôle, quand une boîte n'a pas
-de compte rapproché. Connectez Exchange Online et Microsoft Graph au même tenant.
+d'abord chaque boîte de son compte, et demande une investigation, sans exécuter le contrôle, si le compte manque ou si `accountEnabled` ne vaut ni vrai ni faux. Connectez Exchange Online et Microsoft Graph au même tenant.
+
+Le test est ignoré si la commande `Get-EXOMailbox` est indisponible. Vérifiez la connexion et les rôles Exchange.
 
 **Ce qu'une réussite étaye.** Aucune boîte partagée n'accepte de connexion directe à son compte. Ni qui accède aux
 boîtes, et avec quel compte, ni les autres comptes utilisés à plusieurs. Les identités et les connexions hors de ce
@@ -416,6 +421,8 @@ d'un autre annuaire, ne sont pas lues.
 **Interprétation.** La mesure demande de n'attribuer des droits d'accès qu'aux seules ressources nécessaires ; le
 contrôle lit ce que les utilisateurs peuvent laisser les applications faire en leur nom. Lire le consentement des
 utilisateurs aux applications comme une attribution de droits d'accès est notre lecture.
+
+Un refus d’accès fait ignorer le test. Les autres erreurs de requête terminent le test en erreur.
 
 ### MP.RECYF.1011 · 11.A.7-EE · partiel, interprétation
 
@@ -471,19 +478,22 @@ autre annuaire, ne sont pas lues.
 
 ### MP.RECYF.1014 · 4.1-EI/EE, 4.4-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
 **Ce que vérifie le test.** L'entité déclare dans `Recyf.ConditionsUtilisationId` les conditions d'utilisation de
 Microsoft Entra qui présentent sa charte. Le test réussit quand une stratégie d'accès conditionnel activée exige ces
 conditions de tous les utilisateurs, sur toutes les ressources, sans condition qui la restreigne et en plus de tout
-autre contrôle, avec pour seules exclusions les comptes et les groupes d'accès d'urgence de Maester et le rôle
-Comptes de synchronisation d'annuaire ; une stratégie qui ne les demande qu'au choix avec d'autres contrôles ne les
+autre contrôle, avec pour seules exclusions les comptes et les groupes d'accès d'urgence de Maester et les rôles de synchronisation ; une stratégie qui ne les demande qu'au choix avec d'autres contrôles ne les
 impose pas, et demande une investigation. Quand les conditions d'utilisation ne peuvent pas être lues, le test décide
 sur les seules stratégies d'accès conditionnel.
 
+Les deux identifiants de rôle de synchronisation reconnus par Maester sont admis. Seule une stratégie visible
+dans Graph v1.0 peut prouver l’exigence. Avant de conclure à un échec, le test consulte Graph beta. Une
+stratégie activée supplémentaire qui nomme les conditions demande une investigation.
+
 **Ce qu'une réussite étaye.** Les utilisateurs qui se connectent au tenant, invités compris, doivent accepter les
 conditions que déclare l'entité avant d'accéder à toute ressource, hors des comptes d'accès d'urgence, des membres
-des groupes d'accès d'urgence et du rôle Comptes de synchronisation d'annuaire quand la stratégie les exclut. Ne sont
+des groupes d'accès d'urgence et des rôles de synchronisation quand la stratégie les exclut. Ne sont
 pas lus : le contenu des conditions, s'il présente toute la charte, les dispositions pour les administrateurs, les
 autres étapes du processus d'arrivée, et les personnes qui ne se connectent jamais au tenant. C'est une preuve
 technique pour 4.1-EI/EE et 4.4-EI/EE, pour les personnes qui se connectent au tenant. Les identités et les
@@ -497,43 +507,80 @@ l'opposabilité de la charte et comme la prise de connaissance des règles est n
 
 ### MP.RECYF.1015 · 4.2-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Ce test est propre au pack : aucun contrôle de Maester 3.0.0 ne le lit. Il lit les simulations automatisées de
+la formation à la simulation d'attaque par Microsoft Graph v1.0, et ses campagnes de formation par Microsoft
+Graph beta, seule version qui les donne, et il réussit quand l'une des deux lectures compte. Une simulation
+automatisée compte quand son état est `running`, que sa dernière exécution réussie (`succeeded` dans
+`simulationAutomations/{id}/runs`) date de moins de `Recyf.JoursSensibilisation` jours et que sa prochaine
+exécution, à venir, tombe au plus `Recyf.JoursSensibilisation` jours après la dernière. Un état inconnu ou une
+date de début illisible pour une exécution réussie appelle une vérification si aucune autre activité ne suffit.
+Si la requête `runs` échoue, le test est ignoré sur HTTP 401 ou 403 avec un rappel de la permission
+`AttackSimulation.Read.All`. Toute autre erreur de cette requête donne `Error`. Une campagne de formation
+compte quand elle a été lancée dans cette durée, qu'elle est en cours ou terminée, qu'elle vise tous les
+utilisateurs et qu'elle n'a aucune exclusion, quelle que soit sa forme (adresses, carnet d'adresses ou autre).
+Ses cibles sont lues pour chaque campagne qui compterait par sa date et son état, par les requêtes que
+Microsoft documente pour elles (`trainingCampaigns/{id}/includedAccountTarget` et `excludedAccountTarget`) : la
+liste des campagnes peut les rendre vides. Une exclusion que Microsoft Graph ne rend pas, ou qu'il rend de type
+`unknown` sans adresse, n'est pas établie : les cibles de la campagne restent inconnues, et elle ne compte
+jamais. Le 16 décembre 2026, le tenant réel utilisé comme lab n'avait aucune campagne de formation : la réponse
+de Microsoft Graph pour une campagne sans exclusion n'a pas été vue, et cette règle reste à confirmer sur une
+campagne réelle.
 
-**Ce que vérifie le test.** Le test lit par Microsoft Graph les simulations automatisées et les campagnes de
-formation de la formation à la simulation d'attaque, et réussit quand une simulation automatisée en cours s'est
-exécutée dans les jours que déclare `Recyf.JoursSensibilisation` avec sa prochaine exécution au plus cette durée
-après la dernière, ou qu'une campagne de formation lancée dans cette durée vise tous les utilisateurs sans exclusion.
-Une exclusion que Microsoft Graph ne rend pas, ou qu'il rend de type unknown sans adresse, laisse les cibles de la
-campagne inconnues, et la campagne ne compte pas : le 16 décembre 2026, le tenant réel utilisé comme lab n'avait
-aucune campagne de formation, et la réponse de Graph pour une campagne sans exclusion n'a pas été vue.
+Quand les campagnes de formation ne peuvent pas être lues, le test décide sur les seules simulations
+automatisées, et demande une investigation quand aucune ne compte ; il la demande aussi quand aucune activité ne
+compte et que les cibles d'une campagne lancée dans la durée n'ont pas pu être lues. Un refus d'accès fait
+ignorer le test, en nommant AttackSimulation.Read.All, et une limitation (429), une erreur du service (5xx) ou
+une erreur sans code le termine en erreur, sans verdict ; seul un service qui ne sert pas les campagnes (400,
+404) fait décider le test sur les simulations, et une cible introuvable (404) reste inconnue. Il échoue quand ni
+simulation automatisée ni campagne ne compte. Il lit qu'une campagne a été affectée à tous les utilisateurs, pas
+que chacun l'a suivie. La formation à la simulation d'attaque demande Microsoft Defender for Office 365 Plan 2,
+et la lecture demande AttackSimulation.Read.All, que Connect-Maester ne demande pas.
 
-**Ce qu'une réussite étaye.** La formation à la simulation d'attaque a exécuté une simulation automatisée dans la
-durée que déclare l'entité, avec sa prochaine exécution au plus cette durée après, ou elle a lancé dans cette durée
-une campagne de formation qui vise tous les utilisateurs, sans exclusion établie. Ne sont pas lus : les utilisateurs
-que la simulation a touchés, ceux qui ont suivi une formation, la sensibilisation des nouveaux arrivants, ce que les
-utilisateurs ont retenu, et les actions de sensibilisation hors de Microsoft Defender for Office 365. C'est une
-preuve technique pour 4.2-EI/EE, pour la formation à la simulation d'attaque. Les systèmes et les services hors de ce
-tenant Microsoft 365 ne sont pas lus.
+Le ReCyF ne fixe pas de durée : le pack n'a donc pas de valeur par défaut, et le test est ignoré quand le
+réglage ne reçoit pas de valeur. Déclarez-le, de 1 à 730 jours, dans les `GlobalSettings` de
+`maester-config.json` :
+
+```
+"GlobalSettings": { "Recyf.JoursSensibilisation": <jours> }
+```
+
+**Ce qu'une réussite étaye.** La formation à la simulation d'attaque a réussi une simulation automatisée dans
+la durée que déclare l'entité, avec sa prochaine exécution au plus cette durée après, ou elle a lancé dans cette
+durée une campagne de formation qui vise tous les utilisateurs, sans exclusion établie. Ne sont pas lus : les
+utilisateurs que la simulation a touchés, ceux qui ont suivi une formation, la sensibilisation des nouveaux
+arrivants, ce que les utilisateurs ont retenu, et les actions de sensibilisation hors de Microsoft Defender for
+Office 365. C'est une preuve technique pour 4.2-EI/EE, pour la formation à la simulation d'attaque. Les systèmes
+et les services hors de ce tenant Microsoft 365 ne sont pas lus.
 
 **Interprétation.** La mesure demande un programme de sensibilisation de l'ensemble des utilisateurs, avec des
 actions tout au long de leur présence dans l'entité. Le test lit qu'une simulation automatisée récurrente ou une
-campagne pour tous les utilisateurs a été mise en place : lire ces activités comme des actions du programme est notre
-lecture. Elles ne montrent ni le programme lui-même, ni que chaque utilisateur est sensibilisé.
+campagne pour tous les utilisateurs a été mise en place : lire ces activités comme des actions du programme est
+notre lecture. Elles ne montrent ni le programme lui-même, ni que chaque utilisateur est sensibilisé.
+
+**Ce que signifie un échec.** Aucune simulation automatisée en cours ne s'est exécutée dans la durée déclarée
+avec sa prochaine exécution au plus cette durée après, et aucune campagne de formation en cours ou terminée,
+lancée pendant cette durée, ne vise tous les utilisateurs sans exclusion. Lisez le détail sous **What Maester
+found**.
 
 ### MP.RECYF.1016 · 5.A.1-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
-**Ce que vérifie le test.** Le test lit les appareils que gère Microsoft Intune et réussit quand chacun s'est
-synchronisé avec Intune dans les jours que déclare `Recyf.JoursSynchronisationAppareils`.
+**Ce que vérifie le test.** Ce test du pack lit la dernière synchronisation (`lastSyncDateTime`) des appareils
+Intune que cette connexion peut lire. Une date absente, antérieure au délai `Recyf.JoursSynchronisationAppareils` ou
+en avance de plus de cinq minutes fait échouer le test. Le test compte séparément les appareils gérés par Defender
+seul (`msSense`). Sans autre appareil, il est ignoré. Il indique la plateforme et le délai des règles de nettoyage
+visibles par Microsoft Graph beta. Elles peuvent masquer les appareils inactifs dans les rapports Intune. Leur effet
+sur l’inventaire Graph reste à vérifier. Si cette lecture annexe échoue, le test signale les règles non lues et
+conserve le verdict sur la synchronisation. Le test demande Microsoft Intune Plan 1.
 
-**Ce qu'une réussite étaye.** Chaque appareil que gère Intune a eu un contact avec Intune, une synchronisation, dans
-la durée de l'entité. Les détails de son inventaire peuvent être plus anciens : Microsoft documente que l'inventaire
-matériel et logiciel d'Intune s'actualise tous les sept jours à partir de l'inscription de l'appareil, indépendamment
-de la synchronisation. Ne sont pas lus : l'exhaustivité de l'inventaire, son exactitude, les ressources qu'Intune ne
-gère pas, et le reste de la cartographie, comme les logiciels, les flux et les interconnexions. C'est une preuve
-technique pour 5.A.1-EI/EE, pour l'inventaire des appareils d'Intune. Les appareils que Microsoft Intune ne gère pas,
-et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.
+**Ce qu'une réussite étaye.** Chaque appareil Intune visible et évalué a eu un contact avec Intune, une
+synchronisation, dans la durée de l'entité. Les détails de son inventaire peuvent être plus anciens : Microsoft
+documente que l'inventaire matériel et logiciel d'Intune s'actualise tous les sept jours à partir de l'inscription
+de l'appareil, indépendamment de la synchronisation. Ne sont pas lus : l'exhaustivité de l'inventaire, son
+exactitude, les ressources qu'Intune ne gère pas, et le reste de la cartographie, comme les logiciels, les flux et
+les interconnexions. C'est une preuve technique pour 5.A.1-EI/EE, pour l'inventaire des appareils d'Intune. Les
+appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.
 
 **Interprétation.** La mesure demande une cartographie tenue à jour, assez détaillée pour retrouver les ressources
 vulnérables ou touchées par un incident. Le test lit depuis quand chaque appareil s'est synchronisé avec Intune :
@@ -547,9 +594,13 @@ Exécute [`ASD.ISM-1695`](https://maester.dev/docs/tests/ASD.ISM-1695).
 **Ce que vérifie le contrôle.** `ASD.ISM-1695` lit les anneaux de mise à jour Windows de Microsoft Intune et réussit
 quand au moins un anneau affecté ne suspend pas les mises à jour qualité, leur fixe une échéance, et quand la somme
 de son report, de son échéance et de son délai de grâce, un indicateur de configuration et non un délai mesuré, ne
-dépasse pas le nombre de jours que déclare `Recyf.JoursInstallationCorrectifs`. Le contrôle compte comme affecté un
-anneau qui n'a que des affectations d'exclusion : sa réussite demande alors une investigation. Le ReCyF ne fixe pas
-ce délai : le test est ignoré quand le réglage ne reçoit pas de valeur.
+dépasse pas le nombre de jours que déclare `Recyf.JoursInstallationCorrectifs`. Avec Maester 3.0.0, le
+contrôle compte comme affecté un anneau qui ne comporte que des exclusions. Le pack lit aussi les
+affectations. Si le contrôle réussit, le pack demande une investigation seulement si aucun anneau non
+suspendu avec une affectation d’inclusion et une échéance définie ne respecte le délai total. Sur Maester
+3.1.0-rc04, le contrôle exige lui-même une inclusion et le pack rapporte directement son verdict. Seuls les
+anneaux que cette connexion peut lire sont évalués. Le ReCyF ne fixe pas ce délai. Le test
+est ignoré quand le réglage ne reçoit pas de valeur.
 
 **Ce qu'une réussite étaye.** Au moins un anneau affecté est réglé pour faire installer les mises à jour qualité,
 correctifs de sécurité compris, dans le délai de l'entité. Ni l'installation ni la couverture des postes ne sont
@@ -566,7 +617,7 @@ lire un délai configuré comme l'application effective est notre lecture.
 
 ### MP.RECYF.1018 · 5.B.4-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
 **Ce que vérifie le test.** Le test interroge Microsoft Defender Vulnerability Management par la recherche avancée de
 Microsoft Graph et réussit quand aucune vulnérabilité que Microsoft classe critique, publiée depuis plus des jours
@@ -583,30 +634,39 @@ intégrés à Microsoft Defender for Endpoint, et les systèmes hors de ce tenan
 retard injustifié. Le test lit la gravité que donne Microsoft et le temps écoulé depuis la publication : les lire à
 la place de la nature de la vulnérabilité et du retard que juge l'entité est notre lecture.
 
+Un refus documenté lié aux permissions ou aux rôles fait aussi ignorer le test quand Maester a perdu le code
+HTTP.
+
 ### MP.RECYF.1019 · 5.B.4-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
-**Ce que vérifie le test.** L'entité déclare dans `Recyf.GroupePiloteMisesAJour` le groupe dont les appareils
-reçoivent les mises à jour qualité de Windows en premier. Le test lit les anneaux de mise à jour Windows de Microsoft
-Intune et réussit quand le plus long report des anneaux pilotes est plus court que le plus court des autres anneaux,
-qu'aucun anneau pilote n'a les mises à jour qualité suspendues et que le groupe pilote a des membres.
+**Ce que vérifie le test.** Le pack lit les anneaux Intune et les filtres d’affectation par Microsoft Graph beta. Il
+compare le plus long report des mises à jour qualité des anneaux affectés à `Recyf.GroupePiloteMisesAJour` avec le
+plus court des autres anneaux affectés que cette connexion peut lire. Un anneau affecté au pilote et à un autre
+groupe compte uniquement côté pilote. Les anneaux pilotes doivent reporter moins longtemps. Le test compare les
+utilisateurs et appareils des groupes inclus et exclus, groupes imbriqués compris. Il demande jusqu’à 999
+membres par page sans filtrer leur type et lit les pages suivantes. Seuls les utilisateurs et les appareils
+comptent. Une suspension du pilote, un filtre d’affectation, un groupe inclus sans appareil ni utilisateur
+visible, un groupe introuvable dans une affectation, un membre sans ID ou sans type ou un chevauchement
+possible demandent une investigation. Si un groupe exclu ne renvoie aucun membre, le test lit sa visibilité.
+Une appartenance masquée demande une investigation. Un groupe d’exclusion vide dont les membres ne sont pas
+masqués est admis. Les reports des mises à jour de fonctionnalités et les suspensions hors pilote sont
+affichés à titre indicatif. Le test échoue si un anneau pilote ou un autre anneau affecté manque, un anneau
+pilote
+exclut le groupe pilote ou un de ses membres, ou le report maximal des pilotes atteint ou dépasse le report minimal
+des autres anneaux.
 
-**Ce qu'une réussite étaye.** La configuration des anneaux d'Intune donne les mises à jour qualité de Windows au
-groupe pilote des jours avant les autres anneaux. La livraison réelle n'est pas mesurée. Ne sont pas lus : si
-quelqu'un vérifie les mises à jour sur les appareils pilotes, les environnements de préproduction et de production
-que cite la mesure, les mises à jour des autres logiciels, les profils de mise à jour de fonctionnalités et Windows
-Autopatch. C'est une preuve technique pour 5.B.4-EI/EE, pour les mises à jour qualité de Windows. Les appareils que
-Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.
+**Ce qu'une réussite étaye.** Le report configuré prévoit les mises à jour qualité pour le pilote avant les autres
+anneaux. Le test ne couvre ni les appareils sans anneau, ni les mises à jour accélérées qui ignorent les reports, ni
+le catalogue de paramètres, Autopatch, la livraison ou les tests effectifs.
 
 **Interprétation.** La mesure demande, sans délai, les actions qui mènent à l'installation des correctifs, dont leur
-déploiement en environnement de test. Le test montre qu'un groupe pilote reçoit les mises à jour qualité en premier :
-lire cette livraison en avance comme un déploiement en test est notre lecture, et elle ne montre pas que l'entité
-teste quoi que ce soit sur les appareils pilotes.
+déploiement en environnement de test. Le report configuré est plus court pour le groupe pilote. Le test ne vérifie ni la livraison ni les essais sur les appareils.
 
 ### MP.RECYF.1020 · 7.A.1-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
 **Ce que vérifie le test.** L'entité déclare dans `Recyf.EtiquetteRessourcesCritiques` l'étiquette, sous la forme
 Nom=Valeur, de ses ressources Azure critiques. Le test lit par Azure Resource Graph ces ressources, leur accès au
@@ -614,13 +674,12 @@ réseau public, leurs règles de pare-feu, leurs points de terminaison privés e
 interfaces réseau des machines virtuelles, et réussit quand aucune n'a d'accès réseau public en propre ; une
 interface réseau qu'une machine déclare sans que la lecture la rende demande une investigation.
 
-**Ce qu'une réussite étaye.** Les ressources Azure que l'entité marque comme critiques n'ont pas d'accès réseau
-public en propre : aucune adresse IP publique sur une machine virtuelle, et l'accès au réseau public désactivé sur
-les autres ressources. Ne sont pas lus : les autres systèmes d'information de l'entité, que la mesure vise tous, le
-cloisonnement entre zones à l'intérieur d'Azure, ce qui atteint les points de terminaison privés, et ce qui publie
-une ressource par un autre service, comme un équilibreur de charge ou une passerelle. C'est une preuve technique pour
-7.A.1-EI/EE, pour les ressources Azure étiquetées. Les ressources hors des abonnements Azure que cette connexion peut
-lire, les ressources sans l'étiquette, et les systèmes hors d'Azure, ne sont pas lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 7.A.1-EI/EE pour les ressources marquées par
+Recyf.EtiquetteRessourcesCritiques. Aucune ne présente d'accès réseau public en propre. Les ressources sans
+étiquette et les systèmes hors d'Azure restent hors du périmètre. Le résultat porte uniquement sur les ressources
+Azure que cette connexion peut lire. Avec le rôle Reader sur un seul groupe de ressources, même un abonnement
+visible peut ne livrer qu'une partie de son inventaire. Un refus 401 ou 403 d'Azure Resource Graph fait ignorer le
+test. Les autres erreurs, dont une limitation ou un délai dépassé, donnent Error.
 
 **Interprétation.** La mesure demande que l'entité cloisonne ses systèmes d'information vis-à-vis des autres,
 systèmes tiers compris, par exemple par un cloisonnement logique. Le test montre que les ressources étiquetées n'ont
@@ -630,19 +689,21 @@ de l'entité.
 
 ### MP.RECYF.1021 · 8.1-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
-**Ce que vérifie le test.** L'entité déclare dans `Recyf.VersionTlsMinimale` la plus ancienne version de TLS que ses
-services Azure peuvent accepter, 1.2 ou 1.3. Le test lit par Azure Resource Graph la version minimale de TLS de ces
-ressources et réussit quand aucune n'accepte de version plus ancienne. Avec 1.3 déclaré, un compte de stockage ou un
-serveur Azure SQL réglé sur 1.2 demande une investigation au lieu d'un échec : 1.2 est le plus haut minimum qu'on
-peut imposer à Azure Storage, et Microsoft ne documente pas 1.3 comme minimum imposable pour Azure SQL.
+**Ce que vérifie le test.** Azure Resource Graph fournit les réglages TLS minimaux du stockage, des serveurs SQL, de
+Service Bus, d'Event Hubs, des applications web et de leurs emplacements de déploiement. Chaque emplacement a son
+propre réglage. Une valeur inférieure est à relever même si le service a retiré le protocole. Avec
+Recyf.VersionTlsMinimale à 1.3, un minimum de 1.2 sur le stockage ou SQL demande une investigation. Azure Storage ne
+permet pas d'imposer 1.3 et les pages du service Azure SQL ne donnent pas 1.3 comme minimum. Une valeur absente ou
+illisible demande aussi une investigation. Le test exclut HTTP, les réglages SCM, les suites de chiffrement, les
+domaines personnalisés, les clients et les autres services.
 
-**Ce qu'une réussite étaye.** Les services Azure lus refusent les connexions par des versions de TLS plus anciennes
-que celle que fixe l'entité. Ne sont pas lus : la conformité de ce chiffrement aux recommandations de l'ANSSI que
-cite la mesure, les suites de chiffrement acceptées, les accès par VPN ou SSH, les autres services, et les systèmes
-hors d'Azure. C'est une preuve technique pour 8.1-EI/EE, pour ces services Azure. Les ressources hors des abonnements
-Azure que cette connexion peut lire, les autres types de ressources, et les systèmes hors d'Azure, ne sont pas lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 8.1-EI/EE. Chaque minimum TLS lu atteint
+Recyf.VersionTlsMinimale. Le test ne vérifie aucune négociation TLS. Le résultat porte uniquement sur les ressources
+Azure que cette connexion peut lire. Avec le rôle Reader sur un seul groupe de ressources, même un abonnement
+visible peut ne livrer qu'une partie de son inventaire. Un refus 401 ou 403 d'Azure Resource Graph fait ignorer le
+test. Les autres erreurs, dont une limitation ou un délai dépassé, donnent Error.
 
 **Interprétation.** La mesure demande des mécanismes de chiffrement conformes aux recommandations de l'ANSSI. Le test
 ne lit aucune de ces recommandations : il montre qu'une version minimale de TLS est imposée aux services Azure, et
@@ -653,18 +714,13 @@ La conformité aux recommandations de l'ANSSI n'est pas évaluée, comme pour `M
 
 Exécute [`MT.1123`](https://maester.dev/docs/tests/MT.1123). Entités essentielles seulement.
 
-**Ce que vérifie le contrôle.** `MT.1123` réussit quand une stratégie Intune pour Windows règle BitLocker sur le
-chiffrement du disque entier plutôt que du seul espace utilisé.
+**Ce que vérifie le contrôle.** `MT.1123` lit le type de chiffrement BitLocker choisi pour le lecteur système
+Windows dans Intune.
 
-**Ce qu'une réussite étaye.** Une stratégie Intune pour Windows, affectée ou non, règle BitLocker sur le chiffrement
-du disque entier pour le lecteur du système. Le contrôle affiche si elle exige le chiffrement des appareils, sans en
-tenir compte dans son verdict, et il ne lit ni à quels appareils elle est affectée, ni leur état : les appareils ne
-sont pas forcément chiffrés. Ne sont pas lus non plus : le mécanisme d'authentification, que la mesure demande aussi
-et dont elle donne en exemple un code PIN exigé au démarrage, les appareils qui accèdent à distance depuis un lieu
-que l'entité ne maîtrise pas, les autres plateformes, et la conformité aux recommandations de l'ANSSI que cite la
-mesure. C'est une preuve technique pour la partie chiffrement de 8.5-EE, pour les stratégies Intune des appareils
-Windows. Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas
-lus.
+**Ce qu'une réussite étaye.** Au moins une stratégie Intune que cette connexion peut lire, affectée ou non, choisit
+le chiffrement intégral comme type BitLocker du lecteur système. L’obligation de chiffrer ne détermine pas le
+verdict. MT.1123 affiche RequireDeviceEncryption à part. Il ne vérifie ni l’état du disque ni l’authentification au
+démarrage.
 
 **Interprétation.** La mesure demande des mécanismes de chiffrement conformes à l'état de l'art tel que le recommande
 l'ANSSI. Le contrôle ne lit aucune de ces recommandations : il montre qu'une stratégie règle le chiffrement du disque
@@ -677,7 +733,8 @@ lecture. La conformité aux recommandations de l'ANSSI n'est pas évaluée, comm
 Exécute [`CIS.M365.4.1`](https://maester.dev/docs/tests/CIS.M365.4.1).
 
 **Ce que vérifie le contrôle.** `CIS.M365.4.1` lit les réglages de Microsoft Intune et réussit quand un appareil
-auquel aucune stratégie de conformité n'est affectée est marqué comme non conforme.
+auquel aucune stratégie de conformité n'est affectée est marqué comme non conforme. Seul le réglage Intune que cette
+connexion peut lire est évalué.
 
 **Ce qu'une réussite étaye.** Un appareil auquel aucune stratégie de conformité n'est affectée est marqué comme non
 conforme ; les stratégies d'accès conditionnel qui exigent un appareil conforme le refusent donc. C'est une preuve
@@ -692,23 +749,19 @@ Exécute [`CIS.M365.5.2.2.9`](https://maester.dev/docs/tests/CIS.M365.5.2.2.9),
 [`CIS.M365.5.1.4.1`](https://maester.dev/docs/tests/CIS.M365.5.1.4.1) et
 [`CIS.M365.5.2.2.10`](https://maester.dev/docs/tests/CIS.M365.5.2.2.10), qui doivent tous réussir.
 
-**Ce que vérifient les contrôles.** `CIS.M365.5.2.2.9` réussit quand une stratégie d'accès conditionnel activée exige
-un appareil conforme, ou joint hybride, pour tous les utilisateurs dans toutes les applications cloud ;
-`CIS.M365.5.1.4.1` quand seuls des utilisateurs ou des groupes choisis, ou personne, peuvent joindre des appareils à
-Microsoft Entra ID ; `CIS.M365.5.2.2.10` quand une stratégie exige un appareil conforme, ou joint hybride, pour
-inscrire les informations de sécurité.
+**Ce que vérifient les contrôles.** `CIS.M365.5.2.2.9` et `CIS.M365.5.2.2.10` recherchent des stratégies d’accès
+conditionnel activées avec le contrôle intégré de conformité, éventuellement avec la jonction hybride, pour tous les
+utilisateurs dans les applications cloud et pour inscrire les informations de sécurité. `CIS.M365.5.1.4.1` vérifie
+que seuls des utilisateurs ou groupes choisis, ou personne, peuvent joindre des appareils.
 
-**Ce qu'une réussite étaye.** Les stratégies exigent un appareil conforme ou joint hybride pour accéder aux
-applications cloud de Microsoft et pour inscrire les informations de sécurité, et seuls les utilisateurs que l'entité
-choisit peuvent joindre des appareils : les appareils que l'entité ne gère pas n'y accèdent pas, sauf ceux qu'un
-autre tenant déclare conformes ou joints hybrides quand les paramètres d'accès inter-tenant font confiance à ces
-revendications. Les appareils ne sont rapprochés d'aucune liste d'appareils autorisés. Les contrôles d'accès
-conditionnel ne jugent pas les exclusions d'utilisateurs et de groupes. En v8, 5.2.2.9 demande une investigation
-si toutes les stratégies par ailleurs valables excluent des applications. Cette évolution ne concerne pas 5.2.2.10.
-L'accès au réseau de l'entité et la liste des ressources autorisées de 9.1-EI/EE ne sont pas lus.
-C'est une preuve technique pour 9.3-EI/EE et 9.4-EE, pour les
-applications cloud de Microsoft. Les identités et les connexions hors de ce tenant Microsoft Entra, comme les comptes
-d'un autre fournisseur d'identité ou d'un autre annuaire, ne sont pas lues.
+**Ce qu'une réussite étaye.** La jonction des appareils est restreinte. Les stratégies d’accès et d’inscription
+retiennent la conformité, éventuellement avec la jonction hybride, sous OR. Le verdict CIS v7 ne tient compte ni des
+forces d’authentification, ni des conditions d’utilisation, ni des contrôles personnalisés, ni des applications
+exclues. CIS.M365.5.2.2.9 et CIS.M365.5.2.2.10 exigent OR même pour un seul contrôle intégré. AND avec
+compliantDevice seul échoue, tout comme la jonction hybride seule. Une autre voie d'accès hors de builtInControls
+reste possible. Les exclusions d’utilisateurs ou de groupes ne changent pas le verdict. En CIS v8, 5.2.2.9 demande
+une investigation si toutes les stratégies retenues excluent des applications par ID ou par filtre d’exclusion. Le
+test ne lit ni le réseau ni la liste des équipements autorisés.
 
 ### MP.RECYF.1025 · 9.6-EI/EE · partiel
 
@@ -721,43 +774,56 @@ Defender d'Intune activent la surveillance en temps réel et la protection cloud
 réseau est activée, en blocage ou en audit ; `MT.1178` quand les règles de réduction de la surface d'attaque de la
 base de référence Standard Protection de Microsoft sont en blocage ou en audit.
 
-**Ce qu'une réussite étaye.** Les stratégies d'Intune des appareils Windows, prises ensemble, sont configurées pour
-détecter ou empêcher l'exécution de codes malveillants. Les contrôles ne montrent pas qu'un même appareil reçoit
-toutes ces protections : `MT.1153`, `MT.1150` et `MT.1165` combinent les stratégies affectées sans lire à quels
-appareils elles le sont, et `MT.1178` additionne les règles de toutes les stratégies de réduction de la surface
-d'attaque, affectées ou non. Une règle, ou la protection réseau, en mode audit détecte sans bloquer : elle ne protège
-pas au sens de la mesure. Les contrôles lisent les stratégies, pas leur application par les appareils, ni les autres
-solutions de détection et de réponse que Microsoft Defender, ni les serveurs et les équipements mobiles hors de ces
-stratégies. Les mises à jour des signatures ne sont pas lues (5.B.2-EI/EE) : `MT.1163` attend un intervalle d'une à
-quatre heures, que le ReCyF ne fixe pas. C'est une preuve technique pour 9.6-EI/EE, pour les stratégies d'Intune des
-appareils Windows. Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365,
-ne sont pas lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 9.6-EI/EE pour les stratégies Intune que cette connexion
+peut lire. Au moins une stratégie règle la protection en temps réel et au moins une la protection cloud de Defender.
+La protection réseau et les règles de réduction de la surface d’attaque de Standard Protection sont en blocage ou en
+audit. Des profils peuvent compter sans affectation. MT.1153, MT.1150 et MT.1165 combinent par défaut les profils
+affectés. Avec DefenderEndpointPolicyFiltering réglé sur All, ils incluent aussi les profils sans affectation.
+MT.1178 cumule les règles des profils affectés ou non. L’audit détecte sans bloquer. Le test ne prouve ni la
+couverture d’un même appareil, ni l’application des réglages, ni la mise à jour des signatures (5.B.2-EI/EE). Une
+absence d’appareil peut aussi tenir à un échec de lecture.
 
 ### MP.RECYF.1026 · 9.7-EI/EE · partiel, interprétation
 
-Exécute `CIS.M365.2.1.2` et `CIS.M365.2.1.5` et vérifie la quarantaine dans le pack. Les trois doivent réussir.
+Le test exige la réussite des deux contrôles intégrés et du contrôle de quarantaine du pack.
 
-**Ce que vérifient les contrôles.** Le filtre de la stratégie antimalware par défaut doit être activé et couvrir
-les extensions de la liste CIS. Chaque stratégie antimalware active doit utiliser `AdminOnlyAccessPolicy`. Sans
-stratégie active, la vérification de quarantaine est ignorée. Le dernier contrôle vérifie Pièces jointes sécurisées
-pour SharePoint, OneDrive et Teams, ainsi que Documents sécurisés.
+- [CIS.M365.2.1.2](https://maester.dev/docs/tests/CIS.M365.2.1.2) réussit quand le filtre des types de pièces
+jointes courants de la stratégie anti-programme malveillant par défaut est activé et couvre les types de
+fichiers de la liste du CIS.
+- Le pack utilise `Get-MtExoThreatPolicyMalware` sur toutes les versions de Maester. Chaque stratégie
+antimalware active doit avoir `QuarantineTag` égal à `AdminOnlyAccessPolicy`. Le pack lit `IsEnabled` pour les
+stratégies par défaut et prédéfinies. Les autres ne comptent qu’avec une règle active liée par
+`MalwareFilterPolicy`. Sans stratégie active, cette vérification est ignorée. Elle porte sur le réglage de la
+quarantaine. Cette valeur limite aussi les demandes de libération. Les utilisateurs ne peuvent pas libérer eux-mêmes un logiciel malveillant.
+- [CIS.M365.2.1.5](https://maester.dev/docs/tests/CIS.M365.2.1.5) réussit quand Pièces jointes sécurisées pour
+SharePoint, OneDrive et Microsoft Teams est activé (`EnableATPForSPOTeamsODB`), que Documents sécurisés l'est
+aussi (`EnableSafeDocs`), et que les utilisateurs ne peuvent pas ouvrir un fichier que Documents sécurisés a
+signalé (`AllowSafeDocsOpen` à `False`).
 
-**Ce qu'une réussite étaye.** Des protections contre les logiciels malveillants sont réglées pour le courrier et pour
-les fichiers de SharePoint, de OneDrive et de Teams : les types de pièces jointes à risque sont filtrés, seuls les
-administrateurs libèrent ce qui est mis en quarantaine comme logiciel malveillant, et Pièces jointes sécurisées pour
-SharePoint, OneDrive et Microsoft Teams et Documents sécurisés sont activés. Pour le filtre des pièces jointes, seule
-la stratégie anti-programme malveillant par défaut est lue. Les contrôles ne lisent pas l'analyse elle-même :
-Microsoft documente que la stratégie anti-programme malveillant par défaut s'applique à tous les destinataires et ne
-peut pas être désactivée, et que Defender for Office 365 n'analyse pas chaque fichier de SharePoint, de OneDrive et
-de Teams, mais analyse les fichiers de façon asynchrone, après leur dépôt. Les appareils sont lus par
-`MP.RECYF.1025`. C'est une preuve technique pour 9.7-EI/EE, pour la messagerie et les fichiers de collaboration de
-Microsoft 365 : les autres sources externes, comme les supports amovibles, ne sont pas lues. Les systèmes et les
-services hors de ce tenant Microsoft 365 ne sont pas lus.
+Le test échoue si un contrôle échoue. Sinon, une erreur prime sur une lecture ignorée, par exemple pour un accès
+refusé. Si la liste des licences est connue, `CIS.M365.2.1.5` exige `ATP_ENTERPRISE` dans Maester 3.0.0 et
+`SAFEDOCS` depuis la correction #2839. Le contrôle est ignoré si le prérequis manque. Si les licences sont
+inconnues, Maester tente la vérification.
 
-**Interprétation.** La mesure demande d'analyser les données venues de sources externes lors de leur réception. Les
-contrôles lisent des réglages de protection, pas cette analyse : lire ces réglages comme une part de l'analyse du
-courrier et des fichiers de collaboration, que Microsoft fait pour les fichiers après leur dépôt et sans les analyser
-tous, est notre lecture.
+**Ce qu'une réussite étaye.** Des protections contre les logiciels malveillants sont réglées pour le courrier et
+pour les fichiers de SharePoint, de OneDrive et de Teams : les types de pièces jointes à risque sont filtrés,
+les stratégies antimalware actives utilisent AdminOnlyAccessPolicy, et Pièces jointes
+sécurisées pour SharePoint, OneDrive et Microsoft Teams et Documents sécurisés sont activés. Pour le filtre des
+pièces jointes, seule la stratégie anti-programme malveillant par défaut est lue. Les contrôles ne lisent pas
+l'analyse elle-même : Microsoft documente que la stratégie anti-programme malveillant par défaut s'applique à
+tous les destinataires et ne peut pas être désactivée, et que Defender for Office 365 n'analyse pas chaque
+fichier de SharePoint, de OneDrive et de Teams, mais analyse les fichiers de façon asynchrone, après leur dépôt.
+Les appareils sont lus par `MP.RECYF.1025`. C'est une preuve technique pour 9.7-EI/EE, pour la messagerie et les
+fichiers de collaboration de Microsoft 365 : les autres sources externes, comme les supports amovibles, ne sont
+pas lues. Les systèmes et les services hors de ce tenant Microsoft 365 ne sont pas lus.
+
+**Interprétation.** La mesure demande d'analyser les données venues de sources externes lors de leur réception.
+Les contrôles lisent des réglages de protection, pas cette analyse : lire ces réglages comme une part de
+l'analyse du courrier et des fichiers de collaboration, que Microsoft fait pour les fichiers après leur dépôt et
+sans les analyser tous, est notre lecture.
+
+**Ce que signifie un échec.** Au moins une de ces protections manque. Lisez les résultats des contrôles sous
+**What Maester found**.
 
 ### MP.RECYF.1027 · 10.A.5-EI/EE · partiel, interprétation
 
@@ -766,6 +832,8 @@ Exécute [`AD-DCOMP-06`](https://maester.dev/docs/tests/AD-DCOMP-06).
 **Ce que vérifie le contrôle.** `AD-DCOMP-06` lit les comptes d'ordinateur activés du domaine Active Directory et
 leur dernière connexion, et demande une investigation, sans jamais échouer, quand l'un d'eux ne s'est pas connecté
 depuis le nombre de jours que déclare `Recyf.JoursInactiviteOrdinateurs`, ou jamais.
+
+Le test est ignoré si la liste des ordinateurs est vide ou si un ordinateur n’a pas d’état `Enabled`.
 
 **Ce qu'une réussite étaye.** Au moment de l'exécution, aucun compte d'ordinateur activé du domaine n'est resté plus
 longtemps que la durée déclarée sans connexion, d'après `lastLogonTimestamp`. Cet attribut n'est mis à jour qu'à un
@@ -807,27 +875,51 @@ marque BETA : il est partiel, et il suivra ce point s'il change.
 
 ### MP.RECYF.1029 · 10.B.4-EI/EE · partiel, interprétation
 
-Exécute [`AD-GPOREP-17`](https://maester.dev/docs/tests/AD-GPOREP-17) et
-[`AD-GPOREP-19`](https://maester.dev/docs/tests/AD-GPOREP-19), quand le Maester installé l'a encore, qui doivent
-réussir tous les deux.
+Le test lit d’abord les objets de stratégie de groupe du domaine et leurs fichiers SYSVOL. Une lecture vide
+ou incomplète sans constat empêche une réussite. Si `AD-GPOREP-19` existe encore, comme sous Maester 3.0.0,
+la collecte peut taire des erreurs de lecture. En l’absence de secret dans les rapports exploitables, le test
+demande alors une investigation avant tout appel aux deux contrôles. Un secret déjà détecté déclenche leur
+exécution. Après la fusion confirmée, `AD-GPOREP-17` couvre seul les deux recherches.
 
-**Ce que vérifient les contrôles.** Avec Maester 3.0.0, `AD-GPOREP-17` réussit quand aucun fichier de préférences de
-stratégie de groupe de SYSVOL ne contient d'attribut cpassword, et `AD-GPOREP-19` quand aucun ne contient en clair un
-mot de passe par défaut courant ; à partir de Maester 3.1.0, `AD-GPOREP-17` lit les deux. Le test est ignoré quand un
-objet n'a pas pu être lu sans qu'aucun secret soit trouvé, et quand `AD-GPOREP-19` manque sans que le Maester
-installé inscrive sa fusion.
+- [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) lit les fichiers de préférences de stratégie de
+groupe de chaque objet dans SYSVOL et réussit quand aucun ne contient d'attribut `cpassword`, dont Microsoft a
+publié la clé ;
+- [AD-GPOREP-19](https://maester.dev/docs/tests/AD-GPOREP-19) lit les mêmes fichiers et les modèles de sécurité,
+et réussit quand aucun ne contient en clair l'un des dix mots de passe par défaut courants que liste le
+contrôle.
+
+Le test échoue dès qu'un contrôle échoue, même si un autre n'a pas rendu de verdict. Quand le test est ignoré
+faute de pouvoir exécuter les contrôles, et qu'un fichier lu contient déjà un secret, la raison le dit. Sinon,
+il se termine en erreur quand un contrôle s'est terminé en erreur, et il est ignoré quand un contrôle n'a pas
+rendu de verdict, avec le résultat de chaque contrôle dans la raison. La pull request
+[#2840](https://github.com/maester365/maester/pull/2840), fusionnée le 15 décembre 2026 pour Maester 3.1.0, fond
+`AD-GPOREP-19` dans `AD-GPOREP-17`, qui lit alors les deux secrets et se termine en erreur quand la lecture de
+SYSVOL est incomplète. Le test exige `AD-GPOREP-17`, tient compte de `AD-GPOREP-19` quand Maester l’a
+encore, et n'accepte son absence que quand ce Maester inscrit la fusion dans sa table des étiquettes de Maester
+2.x (`assets/Maester.LegacyTags.json`, où l'étiquette `AD-GPOREP-19` sélectionne alors `AD-GPOREP-17`) : une
+découverte des contrôles qui échoue ferait aussi disparaître `AD-GPOREP-19`, et le test est alors ignoré. Le
+test demande une connexion à Active Directory, `Connect-Maester -Service ActiveDirectory` : sans elle, Maester
+le signale comme non exécuté (`OptInServiceNotConnected`).
 
 **Ce qu'une réussite étaye.** Aucun fichier de préférences de stratégie de groupe que les contrôles ont lu dans
-SYSVOL ne contient d'attribut `cpassword`, ni l'un des mots de passe par défaut courants que liste le contrôle ; tout
-utilisateur du domaine lit ces fichiers. Ne sont pas lus : les autres mots de passe en clair dans SYSVOL, les
-scripts, les fichiers que le contrôle ne sait pas analyser, et les secrets hors de SYSVOL. C'est une preuve technique
-pour 10.B.4-EI/EE, pour les mots de passe que pose la stratégie de groupe. Les contrôleurs de domaine des autres
-domaines, et les systèmes hors du domaine Active Directory, ne sont pas lus.
+SYSVOL ne contient d'attribut `cpassword`, ni l'un des mots de passe par défaut courants que liste le contrôle ;
+tout utilisateur du domaine lit ces fichiers. Ne sont pas lus : les autres mots de passe en clair dans SYSVOL,
+les scripts, les fichiers que le contrôle ne sait pas analyser, et les secrets hors de SYSVOL. C'est une preuve
+technique pour 10.B.4-EI/EE, pour les mots de passe que pose la stratégie de groupe. Les contrôleurs de domaine
+des autres domaines, et les systèmes hors du domaine Active Directory, ne sont pas lus.
 
 **Interprétation.** La mesure demande que le secret d'un compte ne soit connu que des utilisateurs autorisés à
-l'utiliser. Tout utilisateur du domaine lit SYSVOL : un mot de passe qu'on y trouve est connu de tous. Les contrôles
-repèrent un cas où le secret est à coup sûr exposé : lire leur absence comme une condition pour que le secret reste
-connu des seuls autorisés est notre lecture.
+l'utiliser. Tout utilisateur du domaine lit SYSVOL : un mot de passe qu'on y trouve est connu de tous. Les
+contrôles repèrent un cas où le secret est à coup sûr exposé : lire leur absence comme une condition pour que le
+secret reste connu des seuls autorisés est notre lecture.
+
+**Ce que signifie un échec.** Au moins un objet de stratégie de groupe contient un attribut `cpassword`, ou l'un
+des mots de passe par défaut courants, dans ses fichiers SYSVOL. Lisez les résultats des contrôles sous **What
+Maester found**.
+
+Maester 3.0 peut omettre des erreurs de lecture de fichiers SYSVOL. Vérifiez ces fichiers avant de conclure à
+une absence de mot de passe. Un secret détecté entraîne toujours un échec. Une GPO liée sans rapport empêche une
+réussite. Les dossiers SYSVOL orphelins sans objet dans l’annuaire restent hors inventaire.
 
 ### MP.RECYF.1030 · 10.C.2-EI/EE · partiel
 
@@ -868,10 +960,13 @@ laquelle Maester se connecte, et les autres plateformes de développement, ne so
 
 ### MP.RECYF.1032 · 10.C.4-EI/EE · partiel
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
 **Ce que vérifie le test.** Le test lit les révisions d'accès de Microsoft Entra ID Governance et réussit quand une
 instance terminée porte une décision Approuver ou Refuser prise dans l'année écoulée.
+
+Les révisions limitées aux principaux de service ne comptent pas. Une décision récente dans une instance
+`AutoReviewing` ou `AutoReviewed` demande une investigation si aucune autre instance ne suffit à conclure.
 
 **Ce qu'une réussite étaye.** Des droits d'accès de Microsoft Entra ID ont été revus dans l'année écoulée, et la
 révision garde ses décisions. Ne sont pas lus : la portée de chaque révision, si chaque droit a été revu, si un
@@ -883,7 +978,7 @@ lues.
 
 ### MP.RECYF.1033 · 10.C.4-EI/EE, 11.A.3-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
 **Ce que vérifie le test.** Le test lit les révisions d'accès qui portent sur les attributions de rôles de Microsoft
 Entra, garde celles qui couvrent tous les rôles ou au moins un rôle privilégié, et réussit quand l'une d'elles porte,
@@ -893,6 +988,10 @@ décembre 2026, dans le tenant réel utilisé comme lab, la décision d'une rév
 rôle d'une décision n'est pas lu, elle compte si la requête de la révision, entièrement lue, ne nomme que des rôles
 privilégiés, et demande sinon une investigation. Une décision par défaut, que la révision applique quand les
 réviseurs ne répondent pas, compte comme une décision.
+
+Les révisions limitées aux principaux de service ne comptent pas. Une décision récente dans une instance
+`AutoReviewing` ou `AutoReviewed` demande une investigation si aucune autre instance ne suffit à conclure. Une
+révision limitée aux éligibilités peut compter. Le tableau le précise.
 
 **Ce qu'une réussite étaye.** Les attributions de rôles privilégiés de Microsoft Entra ont été revues dans l'année
 écoulée, et la révision garde ses décisions. Ne sont pas lus : si chaque rôle privilégié a été revu, si un réviseur a
@@ -927,12 +1026,16 @@ tourne sous ce compte.
 
 ### MP.RECYF.1035 · 11.B.4-EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit. Entités essentielles seulement.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition. Entités essentielles seulement.
 
 **Ce que vérifie le test.** L'entité déclare dans `Recyf.GroupePostesAdministration` le groupe dont les appareils
 membres sont ses postes d'administration. Le test lit les titulaires, actifs et éligibles, des rôles très privilégiés
 de Microsoft Entra de la base de référence de la CISA, puis leurs connexions interactives réussies des 7 derniers
 jours, et réussit quand toutes viennent d'un appareil du groupe. Les connexions non interactives ne sont pas lues.
+
+Le test retient aussi les activations en cours et les titulaires sans nom d’utilisateur principal, par leur ID.
+Un groupe titulaire introuvable demande une investigation sauf écart avéré. Les groupes d’urgence introuvables
+sont signalés séparément.
 
 **Ce qu'une réussite étaye.** Dans les 7 derniers jours, les titulaires actuels des rôles très privilégiés de
 Microsoft Entra ne se sont connectés avec succès, de façon interactive, que depuis les postes d'administration du
@@ -958,61 +1061,89 @@ vuln_krbtgt, mot de passe du compte krbtgt inchangé depuis plus d'un an. `AD-KR
 changement de ce mot de passe et échoue quand elle remonte à plus du nombre de jours que le test lui passe, celui de
 l'année écoulée.
 
-**Ce qu'une réussite étaye.** Le mot de passe du compte krbtgt a changé il y a au plus un an ; une date absente fait
-échouer le contrôle : le domaine ne présente pas le point `vuln_krbtgt`. C'est une preuve technique pour 11.B.7-EE,
-pour ce point de contrôle seulement : les autres recommandations de l'ANSSI sur le cœur de confiance ne sont pas
-lues. Le contrôle ne montre ni que le mot de passe a été réinitialisé deux fois, comme le demandent l'ANSSI et la
-procédure de Microsoft, ni un changement après un soupçon de compromission. Seul ce domaine Active Directory est lu :
-les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 11.B.7-EE pour le point vuln_krbtgt du recueil de
+l’ANSSI. Le mot de passe krbtgt du domaine a au plus un an selon la date lue. Une date absente fait également
+échouer le contrôle. AD-KRBTGT-01 compare l’âge lu au seuil annuel. L’heure locale du poste et l’heure UTC de la
+dernière modification peuvent décaler le verdict à proximité du seuil.
 
 ### MP.RECYF.1037 · 11.B.7-EE · partiel
 
-Exécute `AD-USER-29` pour les comptes d'utilisateur et `AD-DCOMP-02` pour les ordinateurs quand il est disponible.
-Entités essentielles seulement.
+Ce test lit les comptes d'ordinateur et d'utilisateur ainsi que les contrôleurs de domaine. Les deux
+vérifications doivent réussir.
 
-**Ce que vérifient les contrôles.** En l'absence du contrôle distinct des ordinateurs, le pack examine lui-même
-les comptes d'ordinateur hors contrôleurs de domaine, sans les comptes de service gérés. Un compte d'utilisateur
-ou d'ordinateur visé qui autorise la délégation non contrainte suffit à établir un écart.
+- Pour les ordinateurs, le pack écarte les classes de comptes de service gérés de l'inventaire en cache et
+compare le nom distinctif de chaque ordinateur à la valeur de `serverReference` des contrôleurs. Il utilise le
+nom DNS uniquement pour les contrôleurs dont cette référence manque.
+- Pour les utilisateurs, [AD-USER-29](https://maester.dev/docs/tests/AD-USER-29) vérifie `TrustedForDelegation`.
+La transition de protocole (`TrustedToAuthForDelegation`) seule ne fait pas échouer le test.
 
-**Ce qu'une réussite étaye.** Hors des contrôleurs de domaine, aucun compte d'utilisateur ou d'ordinateur que lisent
-les contrôles ne peut recevoir puis réutiliser les tickets Kerberos des utilisateurs qui s'y connectent,
-administrateurs compris, ce qui laisserait qui le contrôle agir avec leurs privilèges partout dans le domaine. Ne
-sont pas lus la délégation contrainte, la délégation contrainte basée sur les ressources et les comptes de
-service gérés. C'est une preuve technique pour 11.B.7-EE, pour le point
-`vuln_delegation_t4d` seulement : les autres recommandations de l'ANSSI sur le cœur de confiance ne sont pas lues.
-Les contrôleurs de domaine des autres domaines, et les systèmes hors du domaine Active Directory, ne sont pas lus.
+Une délégation non contrainte avérée hors des contrôleurs de domaine fait échouer le test même si un autre
+inventaire manque. Sinon, une erreur prime sur une absence de verdict, qui fait ignorer le test. Un inventaire
+vide empêche la réussite. Si le pack ne peut pas vérifier la classe, l'identité ou l'indicateur de délégation
+d'un ordinateur, le calcul local signale une erreur. Sans connexion à Active Directory (`Connect-Maester
+-Service ActiveDirectory`), Maester signale le test comme non exécuté (`OptInServiceNotConnected`).
+
+**La recommandation lue.** La mesure 11.B.7-EE renvoie aux recommandations de l'ANSSI relatives au cœur de
+confiance, dont celles des outils de revue de configuration, et le ReCyF donne le Tier 0 d'un annuaire AD DS
+comme exemple de cœur de confiance (11.B.2-EE). Le recueil des points de contrôle Active Directory que publie
+l'ANSSI, relu le 15 décembre 2026, contient le point `vuln_delegation_t4d`, « Délégation d'authentification non
+contrainte », classé au niveau 1.
+
+Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de valeur, et pour une entité
+importante (`EI`), que la mesure ne vise pas. Déclarez-le dans les `GlobalSettings` de `maester-config.json` :
+
+```
+"GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
+```
+
+**Ce qu'une réussite étaye.** Aucun des comptes d'utilisateur ou d'ordinateur vérifiés hors contrôleurs de
+domaine n'est approuvé pour la délégation non contrainte. Il s'agit d'une preuve technique pour le seul point
+`vuln_delegation_t4d` de la mesure 11.B.7-EE. Le test ne demande pas l'inventaire distinct `ServiceAccounts`. Si
+un indicateur utilisateur manque ou n’est pas booléen, vérifiez `userAccountControl`. Sans échec confirmé, le
+test est ignoré. La délégation contrainte, la délégation contrainte basée sur les ressources et les systèmes
+hors du domaine restent hors du périmètre.
+
+**Ce que signifie un échec.** Au moins un ordinateur autre qu'un contrôleur de domaine, ou un compte
+d'utilisateur, est approuvé pour la délégation non contrainte. Lisez les résultats des contrôles sous **What
+Maester found**.
 
 ### MP.RECYF.1038 · 12.2-EE · partiel
 
 Exécute [`CIS.M365.8.6.1`](https://maester.dev/docs/tests/CIS.M365.8.6.1). Entités essentielles seulement.
 
-**Ce que vérifie le contrôle.** `CIS.M365.8.6.1` réussit quand la stratégie de messagerie globale de Microsoft Teams
-laisse les utilisateurs signaler des problèmes de sécurité, et que la stratégie des soumissions envoie les messages
-signalés, ainsi que les messages de Teams, à une adresse de l'organisation.
+**Ce que vérifie le contrôle.** Pour CIS v7, `CIS.M365.8.6.1` lit la stratégie globale de messagerie Teams et la
+stratégie de signalement. L’envoi des signalements Teams à Microsoft fait échouer le contrôle sur les deux versions.
+Maester 3.0.0 vérifie la présence des adresses pour les courriers indésirables, légitimes et d’hameçonnage sans les
+comparer ni lire l’adresse Teams. Maester 3.1.0-rc04 exige la même boîte pour les quatre types de signalements et
+refuse aussi l’envoi à Microsoft des signalements Outlook (`EnableReportToMicrosoft`).
 
-**Ce qu'une réussite étaye.** Les employés ont un moyen simple de signaler les messages suspects, depuis Outlook et
-Microsoft Teams, et le routage des signalements vers une adresse de l'organisation est configuré ; leur arrivée n'est
-pas observée. C'est une preuve technique pour 12.2-EE, pour les employés et les messages seulement, et, dans
-Microsoft Teams, pour les utilisateurs de la stratégie de messagerie globale : les autres stratégies de messagerie de
-Teams ne sont pas lues. Ne sont pas lus non plus : les signalements des clients et des usagers, des prestataires et
-des fournisseurs, que la mesure nomme aussi, les événements suspects qui ne sont pas des messages, et les canaux
-autres qu'Outlook et Microsoft Teams.
+**Ce qu'une réussite étaye.** La stratégie active les destinations personnalisées pour les signalements des employés
+dans Outlook et Teams. Aucune des deux versions ne vérifie la règle d’acheminement ni la livraison. Une règle
+désactivée peut empêcher la livraison. Une autre version CIS demande de revoir la correspondance.
 
 ### MP.RECYF.1039 · 12.3-EI/EE · partiel
 
-Exécute `ORCA.242` et `CISA.MS.EXO.16.1`. Si le second manque, le pack vérifie les notifications lui-même.
+Les deux contrôles doivent réussir.
 
-**Ce que vérifient les contrôles.** Le nombre de lignes d'alerte attendues avec `NotificationEnabled` activé est
-de six, ou sept avec le Plan 2 de Microsoft Defender pour Office 365. Un doublon peut masquer une absence.
-`ORCA.242` vérifie les alertes qui lancent l'investigation et la réponse automatisées.
+- Le pack lit `Get-MtExo -Request ProtectionAlert` sur chaque version. Il attend six `ExchangeObjectId`
+distincts avec `Disabled` à faux et `NotificationEnabled` à vrai. Si Maester indique le Plan 2, la septième
+stratégie concerne les clics sur des URL potentiellement malveillantes. Un doublon ne remplace jamais une
+stratégie absente. Avec Maester 3.0, l’absence de `Get-AtpPolicyForO365` empêche une réussite.
+- [ORCA.242](https://maester.dev/docs/tests/ORCA.242) vérifie que les alertes qui déclenchent l’investigation et
+la réponse automatisées sont actives parmi les alertes système renvoyées. Une alerte absente reste hors de son
+décompte.
 
-**Ce qu'une réussite étaye.** Des stratégies d'alerte sont réglées pour notifier, et les alertes qui lancent
-l'investigation automatisée sont actives : des mécanismes identifient des incidents potentiels de la messagerie et en
-lancent l'analyse. Les contrôles lisent le réglage de notification, pas les alertes produites ou envoyées ;
-l'investigation automatisée elle-même demande le Plan 2, et une réussite ne montre pas que le tenant l'a. Ne sont pas
-lus non plus : qui les reçoit, comment elles sont qualifiées et traitées, et les autres charges de travail. C'est une
-preuve technique pour 12.3-EI/EE, pour les menaces de la messagerie seulement. Les systèmes et les services hors de
-ce tenant Microsoft 365 ne sont pas lus.
+Le test échoue si un contrôle échoue. Sinon, une erreur prime sur une lecture ignorée, par exemple pour un accès
+refusé. Le test et `ORCA.242` déclarent le prérequis `ATP_ENTERPRISE`. Depuis la correction de Maester #2951,
+`ORCA.242` est aussi ignoré si la session Exchange Online ne donne pas accès à `Get-AtpPolicyForO365`.
+
+**Ce qu'une réussite étaye.** Les stratégies d’alerte sont réglées pour notifier et les alertes évaluées par
+ORCA sont actives. L’investigation et la réponse automatisées demandent le Plan 2. Une réussite ne démontre ni
+sa présence, ni l’envoi ou la réception des notifications, ni la qualification ou le traitement d’un incident.
+Cette preuve technique pour 12.3-EI/EE se limite aux menaces de la messagerie de ce tenant Microsoft 365.
+
+**Ce que signifie un échec.** Une stratégie attendue manque, est désactivée ou ne notifie pas ou ORCA a trouvé
+une alerte désactivée. Lisez les résultats sous **What Maester found**.
 
 ### MP.RECYF.1040 · 12.3-EI/EE · partiel, interprétation
 
@@ -1022,9 +1153,11 @@ Exécute [`CISA.MS.AAD.7.7`](https://maester.dev/docs/tests/CISA.MS.AAD.7.7),
 [`CISA.MS.AAD.2.2`](https://maester.dev/docs/tests/CISA.MS.AAD.2.2), qui doivent tous réussir.
 
 **Ce que vérifient les contrôles.** `CISA.MS.AAD.7.7`, 7.8 et 7.9 lisent les réglages de Privileged Identity
-Management des rôles très privilégiés et réussissent quand les affectations et les activations sont notifiées à des
-destinataires supplémentaires ; `CISA.MS.AAD.2.2` réussit quand Microsoft Entra ID Protection notifie au moins un
+Management des rôles très privilégiés et réussissent quand les affectations et les activations sont réglées pour être notifiées à des
+destinataires supplémentaires ; `CISA.MS.AAD.2.2` réussit quand Microsoft Entra ID Protection est configuré pour notifier au moins un
 destinataire des utilisateurs à risque élevé.
+
+Une liste vide de rôles très privilégiés de la CISA fait ignorer le test.
 
 **Ce qu'une réussite étaye.** Les notifications de deux sortes d'événements sont configurées vers des destinataires
 définis dans le tenant : les changements des rôles très privilégiés, et les utilisateurs à risque élevé, qu'Identity
@@ -1042,20 +1175,24 @@ Protection, lui, identifie un risque, donc un incident potentiel, avant de le no
 
 ### MP.RECYF.1041 · 13.1-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
-**Ce que vérifie le test.** L'entité déclare dans `Recyf.PerimetresSauvegarde` les périmètres qu'elle protège avec
-Azure Backup. Pour AzureVirtualMachines, le test lit par Azure Resource Graph les machines virtuelles et les éléments
-Azure Backup des coffres Recovery Services, et réussit quand chaque machine a un élément actif protégé dont la
-dernière sauvegarde est terminée ; un ancien élément arrêté ne la fait pas échouer, mais une machine sans élément
-actif, ou un élément actif en erreur, la fait échouer.
+**Ce que vérifie le test.** Quand Recyf.PerimetresSauvegarde contient AzureVirtualMachines, Azure Resource Graph
+fournit les machines virtuelles et leurs éléments de sauvegarde des coffres Recovery Services. Une machine réussit
+avec un élément actif Protected dont la dernière sauvegarde vaut Completed, CompletedWithWarnings ou Healthy sans
+sélection de disques signalée. Une liste d'exclusion non vide ou toute liste d'inclusion laisse la couverture à
+vérifier. Un élément arrêté, en pause ou suspendu ne l'emporte jamais sur un élément actif. L'absence d'élément, une
+protection seulement arrêtée, une erreur de protection ou le dernier échec de sauvegarde font échouer le test.
+Sinon, une configuration en cours, un état inconnu ou une sauvegarde sélective demandent une investigation. Le
+tableau affiche lastBackupTime pour 50 éléments actifs au plus, sans juger l'ancienneté. Les autres outils, les
+coffres Backup et les données de Microsoft 365 restent hors du périmètre.
 
-**Ce qu'une réussite étaye.** Chaque machine virtuelle Azure que renvoie Azure Resource Graph a un élément Azure
-Backup actif, à l'état `Protected`, dont la dernière sauvegarde est `Completed`, `CompletedWithWarnings` ou
-`Healthy` ; un ancien élément arrêté ne la fait pas échouer. Ne sont pas lus : la procédure écrite, la restauration,
-que la mesure demande aussi, les données de configuration, et les données de Microsoft 365. C'est une preuve
-technique pour 13.1-EI/EE, pour les machines virtuelles Azure. Les abonnements que cette connexion Azure ne peut pas
-lire, les coffres de sauvegarde d'Azure Backup et les sauvegardes faites avec d'autres outils ne sont pas lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 13.1-EI/EE pour les VM de Recyf.PerimetresSauvegarde.
+Chacune a un élément protégé avec une sauvegarde terminée sans exclusion de disque signalée. Aucun seuil
+d'ancienneté n'est déclaré. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire.
+Avec le rôle Reader sur un seul groupe de ressources, même un abonnement visible peut ne livrer qu'une partie de son
+inventaire. Un refus 401 ou 403 d'Azure Resource Graph fait ignorer le test. Les autres erreurs, dont une limitation
+ou un délai dépassé, donnent Error.
 
 **Interprétation.** La mesure demande que l'entité définisse et mette en œuvre des procédures de sauvegarde et de
 restauration. Le test lit que chaque machine virtuelle Azure est protégée par une sauvegarde réussie : lire cette
@@ -1077,22 +1214,30 @@ période. Ne sont pas lus : l'accès aux copies, l'immuabilité, l'autorisation 
 ligne que cite la mesure en exemple, et les sauvegardes hors d'Azure Backup. C'est une preuve technique pour
 13.3-EI/EE, pour les coffres Recovery Services. Les abonnements Azure que l'identité connectée ne peut pas lire, et
 les systèmes hors de cet environnement Microsoft, ne sont pas lus.
+Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire. Avec le rôle Reader sur un seul
+groupe de ressources, même un abonnement visible peut ne livrer qu'une partie de son inventaire. Un refus 401 ou 403
+d'Azure Resource Graph fait ignorer le test. Les autres erreurs, dont une limitation ou un délai dépassé, donnent
+Error.
 
 ### MP.RECYF.1043 · 13.3-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
-**Ce que vérifie le test.** L'entité déclare dans `Recyf.RedondanceSauvegardes` la redondance de stockage de ses
-copies, ZoneRedundant ou GeoRedundant. Le test lit par Azure Resource Graph la redondance de chaque coffre Recovery
-Services et de chaque coffre de sauvegarde, et réussit quand chacun a celle déclarée : ZoneRedundant et GeoRedundant
-sont deux propriétés différentes, et l'une ne vaut pas l'autre.
+**Ce que vérifie le test.** Azure Resource Graph fournit les coffres Recovery Services et Backup, les éléments
+protégés, les instances de sauvegarde et leurs stratégies. Le test liste les coffres vides sans les juger et reste
+ignoré si aucun élément n'est visible. Les instantanés de disques managés restent hors du coffre. Une stratégie de
+rétention en coffre pour les partages de fichiers ou une règle VaultStore pour Data Protection permet d'identifier
+des copies en coffre. Si seules des copies opérationnelles sont visibles ou si le niveau reste inconnu, il faut
+vérifier. Dès qu'une copie en coffre est identifiée, la redondance doit correspondre exactement à
+Recyf.RedondanceSauvegardes. ZoneRedundant répartit les copies entre zones. GeoRedundant ajoute une copie dans une
+seconde région. Chaque réglage répond à un besoin distinct. Une redondance illisible demande une investigation.
 
-**Ce qu'une réussite étaye.** Les coffres Azure Backup gardent leurs copies avec la redondance de stockage que fixe
-l'entité : dans plusieurs zones, ou aussi dans une seconde région. Ne sont pas lus : le stockage hors ligne que cite
-la mesure, l'immuabilité des coffres, la séparation des copies du réseau du système, le niveau d'archive et les
-autres outils de sauvegarde. C'est une preuve technique pour 13.3-EI/EE, pour les coffres Azure Backup. Les
-abonnements que cette connexion Azure ne peut pas lire, et les sauvegardes faites avec d'autres outils, ne sont pas
-lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 13.3-EI/EE pour les coffres avec des copies en coffre
+identifiées. Leur stockage correspond à Recyf.RedondanceSauvegardes. Cela ne couvre ni les copies opérationnelles ni
+les autres outils. Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire. Avec le rôle
+Reader sur un seul groupe de ressources, même un abonnement visible peut ne livrer qu'une partie de son inventaire.
+Un refus 401 ou 403 d'Azure Resource Graph fait ignorer le test. Les autres erreurs, dont une limitation ou un délai
+dépassé, donnent Error.
 
 **Interprétation.** La mesure demande que les sauvegardes soient protégées d'un incident qui les rendrait
 inexploitables, et cite en exemple le stockage hors ligne contre un rançongiciel. Le test lit la redondance du
@@ -1102,23 +1247,26 @@ rançongiciel ni d'une suppression : `MP.RECYF.1042` lit la suppression réversi
 
 ### MP.RECYF.1044 · 13.5-EI/EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition.
 
-**Ce que vérifie le test.** Le test lit par Azure Resource Graph les stratégies de sauvegarde des coffres Recovery
-Services qui protègent au moins un élément, et réussit quand chaque planification lue de chacune garde ses points de
-restauration au moins le nombre de jours que déclare `Recyf.JoursRetentionSauvegardes`. Pour une charge de travail
-dans une machine virtuelle, comme SQL Server ou SAP HANA, seules les planifications des sauvegardes complètes sont
-jugées : les sauvegardes différentielles, incrémentielles et de journaux sont notées, pas jugées. Une planification
-illisible, un élément protégé sans stratégie, ou dont la stratégie n'a pas été lue, demandent une investigation.
+**Ce que vérifie le test.** Azure Resource Graph identifie les stratégies en service à partir des éléments protégés,
+hors ProtectionStopped, ProtectionPaused et BackupsSuspended. Le test compare la plus courte rétention quotidienne,
+hebdomadaire, mensuelle ou annuelle à Recyf.JoursRetentionSauvegardes. Une année ou un groupe de 12 mois compte 365
+jours, chaque mois restant 30 jours et chaque semaine 7 jours. Une planification plus courte fait échouer le test.
+Sinon, un élément sans identifiant de stratégie, une stratégie absente ou une durée illisible (marquée ?) demandent
+une investigation. Les stratégies sans élément ne comptent pas. Pour les charges des VM comme SQL Server, seules les
+sauvegardes complètes comptent. Les dates réelles des points de restauration, les instantanés de restauration
+instantanée et l'archive restent hors du périmètre.
+Pour Azure Files, le test lit `vaultRetentionPolicy.vaultRetention` quand `retentionPolicy` est nul.
+Il ne juge pas la durée de conservation des instantanés.
 
-**Ce qu'une réussite étaye.** Chaque planification lue de chaque stratégie Azure Backup qui protège un élément garde
-ses points de restauration au moins la durée que déclare l'entité, un mois comptant 30 jours et une année 365 ; pour
-une charge de travail dans une machine virtuelle, les planifications des sauvegardes complètes, les sauvegardes
-différentielles, incrémentielles et de journaux étant notées, pas jugées. Ne sont pas lus : les besoins de
-disponibilité des services et des activités, le temps de restauration, et les éléments à sauvegarder (13.1-EI/EE, lu
-par `MP.RECYF.1041`). C'est une preuve technique pour 13.5-EI/EE, pour la rétention d'Azure Backup. Les abonnements
-que cette connexion Azure ne peut pas lire, les coffres de sauvegarde d'Azure Backup et les sauvegardes faites avec
-d'autres outils ne sont pas lus.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 13.5-EI/EE pour les stratégies en service des coffres
+Recovery Services. Chaque planification évaluée respecte Recyf.JoursRetentionSauvegardes. Seules les sauvegardes
+complètes comptent pour les charges dans les VM. Les coffres Backup et les autres outils restent hors du périmètre.
+Le résultat porte uniquement sur les ressources Azure que cette connexion peut lire. Avec le rôle Reader sur un seul
+groupe de ressources, même un abonnement visible peut ne livrer qu'une partie de son inventaire. Un refus 401 ou 403
+d'Azure Resource Graph fait ignorer le test. Les autres erreurs, dont une limitation ou un délai dépassé, donnent
+Error.
 
 **Interprétation.** La mesure demande des mécanismes de sauvegarde dimensionnés pour les besoins de disponibilité des
 services et des activités de l'entité. Le test compare la rétention de chaque planification d'Azure Backup au nombre
@@ -1127,40 +1275,80 @@ lecture, et les besoins qui fixent ce nombre restent ceux de l'entité.
 
 ### MP.RECYF.1045 · 18.1-EE · partiel, interprétation
 
-Exécute [`AD-DC-02`](https://maester.dev/docs/tests/AD-DC-02). Entités essentielles seulement.
+Le test est ignoré si `Recyf.CategorieEntite` manque ou vaut `EI`. Pour une entité essentielle, déclarez la
+catégorie dans `maester-config.json` comme suit.
 
-**Ce que vérifie le contrôle.** `AD-DC-02` lit la configuration du serveur SMB de chaque contrôleur de domaine par la
-communication à distance PowerShell et réussit quand SMBv1 est désactivé sur tous ceux qui répondent.
+```json
+{ "GlobalSettings": { "Recyf.CategorieEntite": "EE" } }
+```
 
-**Ce qu'une réussite étaye.** Le protocole SMBv1, que Microsoft déprécie, est désactivé sur les contrôleurs de
-domaine qui ont répondu. Ne sont pas lus : les serveurs membres, les postes de travail et le client SMBv1, ni ce que
-l'entité tient pour nécessaire ; un contrôleur qui ne répond pas n'est pas compté. C'est une preuve technique pour
-18.1-EE, pour un composant des contrôleurs de domaine. Seul ce domaine Active Directory est lu : les autres domaines
-et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.
+**Ce que vérifie le test.** [AD-DC-02](https://maester.dev/docs/tests/AD-DC-02) lit `EnableSMB1Protocol` sur
+`MSFT_SmbServerConfiguration` par la communication à distance PowerShell. Le pack compare les réponses aux
+contrôleurs de domaine recensés dans la forêt. Un nom court doit être unique dans cet inventaire pour
+identifier un contrôleur.
 
-**Interprétation.** La mesure laisse l'entité décider des ressources logicielles nécessaires à ses activités, et
-18.2-EE place la désactivation et la désinstallation sur le même plan : il ne prévoit d'autres mesures que quand ni
-l'une ni l'autre n'est possible. Le contrôle lit un protocole que Microsoft déprécie et recommande de désactiver : le
-lire comme une ressource non nécessaire, à la place de l'entité, est notre lecture.
+Le compte utilisé par `Connect-Maester` doit pouvoir ouvrir une session PowerShell par WinRM sur chaque
+contrôleur et lire la configuration SMB. Depuis un poste hors domaine, vérifiez l’écoute en HTTPS ou l’entrée
+WinRM `TrustedHosts` correspondant au contrôleur. Si la session échoue, vérifiez la résolution du nom, le
+réseau, le pare-feu et les droits du compte.
+
+**Ce qu'une réussite étaye.** Chaque contrôleur recensé dans la forêt a fourni une configuration lisible et
+SMBv1 y est désactivé. Cette preuve technique pour la mesure 18.1-EE se limite au serveur SMB de ces
+contrôleurs. Elle ne couvre ni les postes, ni les serveurs membres, ni les clients SMB.
+
+Un serveur SMBv1 actif entraîne un échec. Si aucun ne l’est parmi les réponses mais qu’un contrôleur manque, le
+test demande une vérification. Il est ignoré sans configuration reçue, ou sans inventaire lorsqu’aucune
+activation n’est établie.
+
+**Interprétation.** L’entité détermine les ressources nécessaires à ses activités. Nous considérons que SMBv1,
+que Microsoft déprécie, est une ressource superflue. La mesure 18.2-EE prévoit sa désactivation ou sa
+désinstallation lorsque c’est possible.
+
+**Ce que signifie un échec.** SMBv1 est activé sur au moins un contrôleur de domaine. Lisez le résultat du
+contrôle sous **What Maester found**.
 
 ### MP.RECYF.1046 · 19.4-EE · partiel, interprétation
 
-Test propre du pack : aucun contrôle de Maester 3.0.0 ne lit ce qu'il lit. Entités essentielles seulement.
+Test propre du pack : aucun contrôle de Maester 3.0.0 n’évalue cette condition. Entités essentielles seulement.
 
-**Ce que vérifie le test.** L'entité déclare dans `Recyf.GroupePostesAdministration` le groupe dont les appareils
-membres sont ses postes d'administration. Le test lit les stratégies de configuration d'Intune affectées à chaque
-poste Windows du groupe, et réussit quand chacun reçoit App Control for Business en mode appliqué, le pare-feu
-Windows activé pour tous les réseaux et la protection réseau en mode blocage. Une stratégie affectée à des
-utilisateurs, ou dont un filtre d'affectation peut écarter le poste, est incertaine : quand elle porte un autre état
-qu'une stratégie certaine, le réglage demande une investigation, comme un appareil sans ID d'appareil ou sans système
-renseigné, et un réglage que le test ne sait pas lire.
+**Ce que vérifie le test.** Le pack vérifie les postes Windows de `Recyf.GroupePostesAdministration`, groupes
+imbriqués compris. Chaque poste doit être inscrit dans Intune. Un appareil géré par Defender seul (`msSense`)
+n’est pas inscrit. En cogestion, le test demande une investigation si Microsoft Graph beta ne confirme pas que
+la charge Endpoint Protection revient à Intune. Un appareil sans ID d’appareil ou sans système renseigné demande
+aussi une investigation.
 
-**Ce qu'une réussite étaye.** Chaque poste d'administration Windows du groupe est inscrit dans Intune et reçoit App
-Control for Business appliqué, le pare-feu Windows activé pour tous les réseaux et la protection réseau en mode
-blocage. Ne sont pas lus : la liste des applications que permet App Control, les règles du pare-feu, l'état réel des
-postes, ce que font leurs utilisateurs, et les postes qui ne sont pas dans le groupe. C'est une preuve technique pour
-19.4-EE, pour les postes d'administration Windows du groupe. Un poste du groupe qu'Intune ne gère pas fait échouer le
-test ; les appareils hors du groupe, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.
+Le test examine les affectations que cette connexion peut lire. Une cible d’utilisateurs, une exclusion mêlant
+appareils et utilisateurs, un groupe masqué ou introuvable, un filtre d’exclusion ou des inclusions toutes
+filtrées peuvent rendre une affectation incertaine. Un réglage incertain demande une investigation s’il est seul
+ou peut contredire un réglage actif. Une exclusion sans filtre écarte une cible d’appareils. Un filtre
+d’exclusion prime sur une affectation sans filtre.
+
+App Control doit appliquer des contrôles intégrés hors audit, une base XML avec `Enabled:UMCI` ou un profil
+Endpoint protection qui applique `appLockerApplicationControl`. Le mode audit seul entraîne un échec. Deux bases
+lisibles se restreignent. Une règle Allow générale (`FileName="*"` ou `FilePath="*"`) ou une base limitée au
+noyau ne suffit pas à prouver la protection. Une stratégie supplémentaire ne peut rien appliquer seule et
+demande une investigation à côté d’une base appliquée. Une stratégie XML illisible, un réglage
+`applicationcontrolv2_` inconnu ou l’ancien modèle `applicationcontrol_policies_` demandent une investigation.
+
+Le test exige le pare-feu sur les profils domaine, privé et public et la protection réseau en blocage. Dans
+les anciens profils Endpoint protection, `userDefined` et `notConfigured` ne fixent aucun réglage de
+protection réseau. Un conflit entre stratégies du catalogue entraîne un échec même en présence d’un ancien
+profil. Un seul profil du pare-feu en conflit suffit. Une OMA-URI visant le pare-feu,
+`EnableNetworkProtection` de Defender ou App Control demande une investigation. Les exclusions antivirus sont
+sans effet sur ce contrôle.
+
+Le test lit les réglages des seuls anciens profils de sécurité (`intents`) et profils ADMX qui peuvent
+atteindre un poste. Sans conflit établi entre stratégies du catalogue, un réglage ancien demande de vérifier
+la protection concernée, même si une autre stratégie l’active, la désactive ou la place en audit. Pour
+`intents`, une valeur vide ou `notConfigured` ne compte pas. Un réglage non identifiable ou le rejet de
+l’expansion des définitions ADMX (HTTP 400) laisse les trois protections à vérifier. Le test reconnaît des
+noms techniques et certains libellés français et anglais. Avec les libellés anglais renvoyés par défaut, le
+test écarte les réglages ADMX lisibles sans rapport avec ces protections, dont Windows Update et le Bureau à
+distance. Si la lecture groupée des profils `intents` et de leurs affectations renvoie HTTP 400, le test
+relit les profils sans expansion et demande les affectations séparément, sauf si `isAssigned` vaut faux.
+
+**Ce qu'une réussite étaye.** Intune affecte les trois protections aux postes évalués. Le test ne mesure ni le
+déploiement, ni la liste des applications autorisées, ni les règles du pare-feu, ni l’usage réel des postes.
 
 **Interprétation.** La mesure demande que le poste d'administration ne serve qu'aux actions d'administration. App
 Control for Business limite les applications qui peuvent tourner sur le poste : lire ce contrôle des applications,
@@ -1193,14 +1381,13 @@ de diagnostic de Microsoft Entra ID ; avec plusieurs, le test décide lui-même.
 
 **Ce que vérifie le contrôle.** Le test lit les catégories de journaux que le tenant propose et est ignoré quand une
 catégorie déclarée dans `Recyf.CategoriesJournauxEntra` n'en fait pas partie. Il lit ensuite les paramètres de
-diagnostic de Microsoft Entra ID : avec un seul, il passe les catégories déclarées à `CISA.MS.AAD.4.1` ; avec deux ou
-plus, il décide lui-même, car `CISA.MS.AAD.4.1` compte alors comme activée une catégorie désactivée dans chacun
-d'eux. Il réussit quand chaque catégorie déclarée est activée dans au moins un paramètre. Le ReCyF ne nomme pas de
-catégorie : le test est ignoré quand le réglage ne reçoit pas de valeur.
+diagnostic de Microsoft Entra ID : avec un seul, il passe les catégories déclarées à `CISA.MS.AAD.4.1` ; avec deux
+ou plus, il décide lui-même, car sous Maester 3.0.0 `CISA.MS.AAD.4.1` compte alors comme activée une catégorie
+désactivée dans chacun d'eux. Il réussit quand chaque catégorie déclarée est activée dans au moins un paramètre. Le
+ReCyF ne nomme pas de catégorie : le test est ignoré quand le réglage ne reçoit pas de valeur. Maester 3.1.0-rc04
+corrige ce comptage. Le pack garde son tableau pour les paramètres multiples que cette connexion peut lire.
 
-**Ce qu'une réussite étaye.** Un export des journaux de Microsoft Entra que nomme l'entité est configuré vers un
-espace de travail Log Analytics, un compte de stockage ou un hub d'événements, là où la supervision peut les
-collecter. Ne sont pas lus : l'arrivée des journaux, la destination et ce qu'elle fait des journaux, leur
+**Ce qu'une réussite étaye.** Une configuration active chaque catégorie de journal Microsoft Entra demandée. Ne sont pas lus : l'arrivée des journaux, la destination et ce qu'elle fait des journaux, leur
 conservation d'au moins trois mois (20.5-EE), qui peut les modifier, donc leur protection (20.6-EE), ni les journaux
 des autres services. C'est une preuve technique pour 20.4-EE, pour ces journaux de Microsoft Entra.
 
@@ -1208,15 +1395,7 @@ des autres services. C'est une preuve technique pour 20.4-EE, pour ces journaux 
 
 Exécute [`MT.1100`](https://maester.dev/docs/tests/MT.1100). Entités essentielles seulement.
 
-**Ce que vérifie le contrôle.** `MT.1100` lit les paramètres de diagnostic de Microsoft Intune et réussit quand au
-moins l'un d'eux est configuré pour exporter la catégorie AuditLogs vers un espace de travail Log Analytics, un
-compte de stockage ou un hub d'événements.
-
-**Ce qu'une réussite étaye.** Un export des journaux d'audit de Microsoft Intune, qui enregistrent les changements de
-sa configuration, est configuré vers une destination où la supervision peut les collecter. Ne sont pas lus :
-l'arrivée des journaux, les autres catégories de journaux d'Intune, la destination et ce qu'elle fait des journaux,
-leur conservation (20.5-EE) et qui peut les modifier (20.6-EE). C'est une preuve technique pour 20.4-EE, pour les
-journaux d'audit d'Intune.
+**Ce qu'une réussite étaye.** Au moins un paramètre de diagnostic Intune que cette connexion peut lire active AuditLogs. Le type de destination ne détermine pas le verdict. MT.1100 nomme Log Analytics, les comptes de stockage et les hubs d’événements. Une autre destination peut apparaître comme Unknown. Un groupe de catégories seul ne compte pas comme une entrée AuditLogs explicite. La réception effective reste hors du contrôle.
 
 ### MP.RECYF.1050 · 20.4-EE · partiel
 
@@ -1487,6 +1666,34 @@ le reprend quand il sort de préversion ou quand une version de Maester contient
 
 ## Vérification
 
+### 22 décembre 2026 · Pack 0.3.2
+
+Nous avons exécuté le pack en lecture seule, en mode délégué, avec Maester 3.0.0 et PowerShell 7.7.0, pour
+la catégorie EE. La session commune aux deux packs incluait Microsoft Graph, Exchange Online, Microsoft
+Purview, Microsoft Teams et Azure. SharePoint Online servait au pack NIS2. Active Directory, Azure DevOps
+et GitHub étaient hors du périmètre de cet essai.
+
+Après le premier passage, nous avons renommé l’alias `kind` en `backupType` dans la requête Azure Resource
+Graph sur les éléments protégés et adapté la lecture de cette colonne. Nous avons ajouté une vérification
+hors ligne des alias réservés. Nous avons ensuite envoyé séparément chaque requête Azure distincte et
+relancé les tests 1043 et 1038 avec `Connect-Maester`, sans limiter les commandes importées d’Exchange
+Online et de Purview. Nous avons aussi appelé `Get-CsTenant` séparément.
+
+Le 23 décembre, nous avons relancé le test 1038 avec Teams et Exchange Online après avoir corrigé notre script de test.
+
+Quatre cas restent à observer sur un tenant dans le cadre des essais communs aux deux packs. Il s’agit
+d’un profil Intune `intents` et de ses affectations, d’une règle de nettoyage Intune, d’une ligne de
+`runs` d’une automatisation de simulation et, pour NIS2, d’une adhésion à un groupe géré par PIM
+obtenue par un package d’accès.
+
+Le 23 décembre, nous avons relancé huit des tests modifiés depuis cet essai, avec Maester 3.0.0.
+Le catalogue ADMX a renvoyé des libellés anglais par défaut et un libellé français à la demande. Graph
+a accepté les lectures des affectations des anciens profils et a renvoyé le type de membre avec `$select=id`.
+Les lectures de réglages par profil, `settings` pour les `intents` et `definitionValues` avec
+`$expand=definition` pour ADMX, restent vérifiées uniquement sur réponses simulées.
+
+### Versions antérieures
+
 Les tests ont été exécutés sur un tenant Microsoft 365 réel utilisé comme lab, un petit tenant avec Microsoft Entra
 ID P2, et les tests d'Active Directory sur un domaine Active Directory de lab sous Windows Server, lu en LDAPS avec
 un compte du domaine membre de Domain Users seulement. Maester 3.0.0, PowerShell 7.7.1.
@@ -1505,8 +1712,8 @@ d'utilisation au lab. Dans chaque mode, les 18 tests réservés aux entités ess
 catégorie EI et sans catégorie, et les 16 tests qui prennent un réglage propre au pack autre que
 `Recyf.CategorieEntite` l'ont été chacun sans ce réglage. Les tests d'Active Directory ont lu le domaine dans les
 deux modes, sur une même connexion. `MP.RECYF.1014` et `MP.RECYF.1044`, corrigés de nouveau après ces exécutions, ont
-été relancés seuls, dans les deux modes, avec et sans leur réglage, sur leur code final. Ces exécutions, sur le code
-final, sont la référence : les colonnes « Vu en plus d'un verdict » et « Lu dans le code seulement » les décrivent,
+été relancés seuls, dans les deux modes, avec et sans leur réglage, sur leur code de la version 0.3.0. Ces exécutions, sur le code
+de la version 0.3.0, sont la référence : les colonnes « Vu en plus d'un verdict » et « Lu dans le code seulement » les décrivent,
 et la seconde dit, test par test, ce qu'elles n'ont pas vu, comme les verdicts de `MP.RECYF.1031`, GitHub n'étant
 connecté dans aucun des deux modes, et, en mode application, ceux des tests auxquels Azure Resource Graph a refusé la
 requête. Un chemin vu seulement le 15 le dit. Des retouches de texte, sans changement de logique, ont suivi ces
@@ -1515,12 +1722,10 @@ exécutions : l'aide et le texte de résultat de `MP.RECYF.1015`, l'aide de `MP.
 0.2.0, ont aussi été exécutés pour ces versions, jusqu'au 13 décembre 2026. Les 37 tests ajoutés en 0.3.0 partent de
 la logique de tests du pack NIS2 v0.3.0, au tag `v0.3.0`, que ce pack-là a exécutés du 13 au 15 décembre 2026. La
 colonne « Différences avec le test d'origine » dit ce qui diffère du test d'origine, y compris ce qu'ont changé les
-corrections des deux relectures. Le helper `Invoke-MtRecyfBuiltInCheck` diffère de celui du pack NIS2 au tag `v0.3.0`
-sur deux points, qui ne changent un résultat que quand un contrôle se termine en erreur ou que Maester rend plusieurs
-lignes : le code d'état d'une erreur se lit sur le premier enregistrement d'erreur de la ligne de résultat, et le
-texte ne décide que quand aucun code n'est lu ; seules comptent les lignes qui portent l'identifiant du contrôle
-nommé, et aucune, ou plusieurs aux résultats différents, terminent le test en erreur, au lieu d'en lire la première.
-La colonne le rappelle pour chaque test qui l'appelle. Dans les exécutions du 16 décembre au matin, aucun des 36
+corrections des deux relectures. Depuis ces essais, `Invoke-MtRecyfBuiltInCheck` vérifie aussi la correspondance CIS v7, les définitions
+multiples, les diagnostics et les résultats des contrôles locaux. Il filtre les lignes sur l’identifiant demandé
+et donne la priorité aux codes HTTP structurés. Les colonnes de comparaison décrivent le code de l’époque.
+Dans les exécutions du 16 décembre au matin, aucun des 36
 tests qui l'appellent ne s'est terminé faute de ligne à son identifiant.
 
 Un verdict est une réussite, un échec ou une investigation. Chaque test a rendu un verdict dans au moins une des
@@ -1568,7 +1773,7 @@ le disent.
 | `MP.RECYF.1023` | 0.3.0, d'après `MP.NIS2.1027` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` |
 | `MP.RECYF.1024` | 0.3.0, d'après `MP.NIS2.1031` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` |
 | `MP.RECYF.1025` | 0.3.0, d'après `MP.NIS2.1035` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` |
-| `MP.RECYF.1026` | 0.3.0, d'après `MP.NIS2.1033` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` |
+| `MP.RECYF.1026` | 0.3.0, d'après `MP.NIS2.1033` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` Quarantaine locale depuis la 0.3.1, rattachement aux règles revu en 0.3.2. |
 | `MP.RECYF.1027` | 0.3.0, d'après `MP.NIS2.1021` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut sans `Recyf.JoursInactiviteOrdinateurs`, dans les deux modes ; non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre |  | Helper `Invoke-MtRecyfBuiltInCheck` |
 | `MP.RECYF.1028` | 0.3.0, d'après `MP.NIS2.1020` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre |  | Mesure 11.B.7-EE par le point BETA `vuln_reversible_password_priv_namingcontext`, au lieu du seul 10.B.4-EI/EE ; helper `Invoke-MtRecyfBuiltInCheck` |
 | `MP.RECYF.1029` | 0.3.0, d'après `MP.NIS2.1074` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Les deux contrôles exécutés, Maester 3.0.0 ayant encore `AD-GPOREP-19` ; SYSVOL lu en SMB avec le compte sans privilège ; non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre | Le chemin sans `AD-GPOREP-19`, quand Maester n'a plus ce contrôle (#2840, pour Maester 3.1.0) ; le saut quand les fichiers SYSVOL d'un objet ne peuvent pas être lus | N'exécute `AD-GPOREP-19` que quand le Maester installé l'a encore : la pull request #2840, fusionnée le 15 décembre 2026 pour Maester 3.1.0, le fond dans `AD-GPOREP-17` ; ignoré quand `AD-GPOREP-17` manque, ou quand `AD-GPOREP-19` manque sans que Maester inscrive cette fusion, et la raison dit alors si un secret a déjà été trouvé ; un objet où le mot de passe par défaut n'a pas été cherché, ou qui rapporte une erreur, compte comme non lu ; helper `Invoke-MtRecyfBuiltInCheck` |
@@ -1579,9 +1784,9 @@ le disent.
 | `MP.RECYF.1034` | 0.3.0, d'après `MP.NIS2.1075` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre | Le détail propre du test quand `AD-SPN-12` échoue | Mesures 11.A.1-EI/EE et 11.B.7-EE ; quand `AD-SPN-12` échoue et que le test lit lui-même au moins un nom de principal de service du compte RID 500, un détail propre qui nomme ce compte et compte ces noms remplace le texte du contrôle ; helper `Invoke-MtRecyfBuiltInCheck` |
 | `MP.RECYF.1035` | 0.3.0, d'après `MP.NIS2.1047` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut sans `Recyf.GroupePostesAdministration`, dans les deux modes ; saut avec la catégorie EI et sans catégorie, dans les deux modes | Les membres actifs d'un groupe membre éligible, et l'investigation quand un titulaire n'est pas lu, essayés hors tenant ; le repli sur les affectations hors PIM | Catégorie EE ; repli sur les affectations hors PIM seulement faute de licence, ou quand PIM ne gère pas le groupe (« Resource type not supported for onboarding ») ; refus en saut qui nomme l'autorisation, et toute autre erreur en erreur, au lieu d'une investigation ; membres actifs d'un groupe membre éligible lus et comptés ; un principal que Microsoft Graph ne rend pas, ou un groupe éligible dont les membres ne peuvent pas être lus ou qui a lui-même des membres éligibles, demande une investigation quand aucun écart n'est avéré ; membres sans nom d'utilisateur principal gardés par leur ID ; ignoré quand la liste des rôles de la CISA est vide ; tableau limité aux comptes en écart |
 | `MP.RECYF.1036` | 0.3.0, d'après `MP.NIS2.1019` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut avec la catégorie EI et sans catégorie, dans les deux modes ; non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre |  | L'année écoulée, 365 ou 366 jours, au lieu d'un nombre de jours déclaré ; catégorie EE ; helper `Invoke-MtRecyfBuiltInCheck` |
-| `MP.RECYF.1037` | 0.3.0, d'après `MP.NIS2.1076` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut avec la catégorie EI et sans catégorie, dans les deux modes ; non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre |  | Catégorie EE ; helper `Invoke-MtRecyfBuiltInCheck` |
+| `MP.RECYF.1037` | 0.3.0, d'après `MP.NIS2.1076` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut avec la catégorie EI et sans catégorie, dans les deux modes ; non exécuté sans connexion à Active Directory (`OptInServiceNotConnected`), vu le 15 décembre |  | Catégorie EE ; helper `Invoke-MtRecyfBuiltInCheck` Chemin local ajouté en 0.3.1, généralisé en 0.3.2. Changements vérifiés sur simulations uniquement. |
 | `MP.RECYF.1038` | 0.3.0, d'après `MP.NIS2.1051` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut en mode application, sans connexion à Microsoft Teams ; saut avec la catégorie EI et sans catégorie, en délégué | En mode application, les verdicts, sans connexion à Microsoft Teams | Catégorie EE ; helper `Invoke-MtRecyfBuiltInCheck` |
-| `MP.RECYF.1039` | 0.3.0, d'après `MP.NIS2.1023` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` |
+| `MP.RECYF.1039` | 0.3.0, d'après `MP.NIS2.1023` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application |  |  | Helper `Invoke-MtRecyfBuiltInCheck` Notifications locales depuis la 0.3.1, contrôle des stratégies actives distinctes en 0.3.2. |
 | `MP.RECYF.1040` | 0.3.0, d'après `MP.NIS2.1025` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application ; titre retouché ensuite, sans changement de logique ni nouvelle exécution |  | En mode application, la lecture des notifications d'Identity Protection, dont Microsoft ne documente pas l'autorisation | Helper `Invoke-MtRecyfBuiltInCheck` |
 | `MP.RECYF.1041` | 0.3.0, d'après `MP.NIS2.1060` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut en délégué, aucune machine virtuelle lue, et en mode application, Azure Resource Graph refusant (403) la requête au principal de service, sans rôle sur l'abonnement ; saut sans `Recyf.PerimetresSauvegarde`, dans les deux modes | Les verdicts : aucune machine virtuelle lue en délégué, et en mode application Azure Resource Graph refusant (403) la requête au principal de service, sans rôle sur l'abonnement | Seul un élément de sauvegarde actif compte : une protection arrêtée ou en erreur fait échouer, un état inconnu demande une investigation ; 429 et 5xx d'Azure Resource Graph en erreur, et non en saut |
 | `MP.RECYF.1042` | 0.3.0, d'après `MP.NIS2.1052` au tag `v0.3.0` | 0.3.0, le 15 décembre 2026, délégué et mode application ; modifié après chacune des deux relectures, directement ou par un helper, puis relancé dans la nuit du 16 décembre 2026 et le 16 décembre au matin, délégué et mode application | Saut sur Maester 3.0.0, dans les deux modes | Les verdicts, à partir de Maester 3.1.0 (#2828 dès preview03, #2890 dès preview13) | 429 et 5xx d'Azure Resource Graph en erreur, et non en saut ; la raison du saut nomme celles des corrections de `MT.1065` (#2828, #2890) qui manquent ; helper `Invoke-MtRecyfBuiltInCheck` |
@@ -1650,7 +1855,7 @@ est d'abord proposé au cœur de Maester, le pack NIS2 évolue ensuite, puis ce 
 mesure correspondante dans le ReCyF. [CORRESPONDANCE.md](CORRESPONDANCE.md) donne la table des tests du pack NIS2 et
 des mesures du ReCyF, vérifiée sur le texte de la version 2.5 : 24 des 74 tests du pack NIS2 n'ont pas donné de test
 distinct ici, faute de mesure, ou parce qu'un test de ce pack exécute déjà le même contrôle. Cette version est
-alignée sur le pack NIS2 v0.3.0.
+alignée sur le pack NIS2 v0.3.0 au 15 décembre 2026.
 
 ## Autorisations
 
@@ -1701,9 +1906,9 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 | `MP.RECYF.1034` | `AD-SPN-12` | Aucune dans Microsoft Graph : il lit le domaine et ses comptes d'utilisateur dans Active Directory |  |
 | `MP.RECYF.1035` | Ses propres requêtes | AuditLog.Read.All, RoleManagement.Read.Directory, qui couvre les affectations de rôle actives et éligibles, GroupMember.Read.All et Device.Read.All ; PrivilegedEligibilitySchedule.Read.AzureADGroup pour les membres éligibles des groupes assignables à un rôle, que Connect-Maester ne demande pas : sans elle, le test est ignoré quand un tel groupe détient un rôle, et la raison la nomme. En délégué, le compte connecté doit aussi avoir un rôle qui lit tout cela, comme Lecteur général : les membres éligibles d'un groupe assignable à un rôle ne se lisent qu'avec Lecteur général ou Administrateur de rôle privilégié, ou en membre ou propriétaire du groupe, et Lecteur de sécurité ou Lecteur de rapports, qui lisent les journaux de connexion, n'y suffisent pas | Microsoft Entra ID P1 ; P2 ou Microsoft Entra ID Governance pour les affectations éligibles |
 | `MP.RECYF.1036` | `AD-KRBTGT-01` | Aucune dans Microsoft Graph : il lit le compte krbtgt dans Active Directory |  |
-| `MP.RECYF.1037` | `AD-USER-29` et `AD-DCOMP-02` ou vérification locale des ordinateurs | Aucune dans Microsoft Graph : ils lisent les comptes d'ordinateur et d'utilisateur et les contrôleurs de domaine dans Active Directory |  |
+| `MP.RECYF.1037` | `AD-USER-29` et vérification locale des ordinateurs | Aucune dans Microsoft Graph : ils lisent les comptes d'ordinateur et d'utilisateur et les contrôleurs de domaine dans Active Directory |  |
 | `MP.RECYF.1038` | `CIS.M365.8.6.1` | Aucune requête Microsoft Graph du contrôle : il lit Microsoft Teams, par le module MicrosoftTeams, et Exchange Online. En mode application, Microsoft Teams PowerShell demande l'autorisation Microsoft Graph Organization.Read.All pour toutes ses commandes, que `Uses.GraphScopes` ne contient pas, et tient ses droits d'un rôle Microsoft Entra donné à l'application, comme le décrit [Application-based authentication in Teams PowerShell Module](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) ; ce mode n'a pas été vu au lab |  |
-| `MP.RECYF.1039` | `CISA.MS.EXO.16.1` ou vérification locale des notifications | LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) et savoir si le Plan 2 est là ; les stratégies d'alerte sont lues par Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
+| `MP.RECYF.1039` | Vérification locale des notifications | LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) et savoir si le Plan 2 est là ; les stratégies d'alerte sont lues par Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
 | `MP.RECYF.1039` | `ORCA.242` | Aucune : il lit Exchange Online et Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 ; l'investigation et la réponse automatisées, que lancent les alertes, demandent le Plan 2 |
 | `MP.RECYF.1040` | `CISA.MS.AAD.7.7` | RoleManagement.Read.Directory, ou RoleManagementPolicy.Read.Directory, plus étroite | Microsoft Entra ID P2 ou Microsoft Entra ID Governance |
 | `MP.RECYF.1040` | `CISA.MS.AAD.7.8`, `CISA.MS.AAD.7.9` | RoleManagement.Read.Directory, ou RoleManagementPolicy.Read.Directory, plus étroite ; LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) | Microsoft Entra ID P2 ou Microsoft Entra ID Governance |

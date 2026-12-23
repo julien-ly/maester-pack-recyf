@@ -10,9 +10,9 @@
     anneaux de mise à jour Windows de Microsoft Intune et réussit quand au moins un anneau affecté ne suspend pas
     les mises à jour qualité, leur fixe une échéance, et quand la somme de son report, de son échéance et de son
     délai de grâce, un indicateur de configuration et non un délai mesuré, ne dépasse pas le nombre de jours que
-    déclare Recyf.JoursInstallationCorrectifs. Le contrôle compte comme affecté un anneau qui n'a que des
-    affectations d'exclusion : sa réussite demande alors une investigation. Le ReCyF ne fixe
-    pas ce délai : le test est ignoré quand le réglage ne reçoit pas de valeur. Une réussite étaye 5.B.4-EI/EE pour
+    déclare Recyf.JoursInstallationCorrectifs. Sur Maester 3.0, le test vérifie aussi qu’au moins un anneau
+    respectant ces conditions a une affectation d’inclusion. Le ReCyF ne fixe pas ce délai. Le test est ignoré
+    quand le réglage ne reçoit pas de valeur. Une réussite étaye 5.B.4-EI/EE pour
     le système des postes Windows de cet anneau : ils sont réglés pour installer les mises à jour qualité dans ce
     délai. Les installations elles-mêmes ne sont pas lues.
 
@@ -21,7 +21,7 @@
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1017',
-        Title = 'Un anneau de mise à jour Windows installe les mises à jour qualité dans le nombre de jours que fixe l''entité (5.B.4-EI/EE)',
+        Title = 'Un anneau Windows prévoit un délai d''installation des mises à jour qualité conforme au délai de l''entité (5.B.4-EI/EE)',
         Product = 'intune',
         Feature = 'device-configuration',
         Area = 'devices',
@@ -50,25 +50,45 @@
     }
 
     $delai = if ($JoursInstallationCorrectifs -eq 1) { '1 jour' } else { "$JoursInstallationCorrectifs jours" }
-    $scope = 'Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.'
+    $scope = 'Seuls les anneaux Intune que cette connexion peut lire sont évalués.'
     $reading = "Une réussite étaye la mesure 5.B.4-EI/EE pour le système des postes de travail Windows : au moins un anneau de mise à jour affecté règle l'installation des mises à jour qualité dans un délai de $delai, la somme du report, de l'échéance et du délai de grâce, un indicateur de configuration et non un délai mesuré. Ni l'installation ni la couverture des postes ne sont mesurées, et un anneau affecté à un groupe vide compte comme affecté."
 
-    # ASD.ISM-1695 compte comme affecté un anneau qui n'a que des affectations d'exclusion, qui ne visent aucun appareil. Le test
-    # lit les affectations des anneaux : quand un anneau n'est affecté que par exclusion, une réussite du contrôle peut venir de
-    # lui, et elle demande une investigation.
-    $exclusionOnly = @()
+    # La correction de Maester 3.1 exige une cible d'inclusion dans le contrôle lui-même.
+    $mt = @(Get-Module Maester | Sort-Object Version -Descending)[0]
+    if ($mt -and $mt.Version -ge [version]'3.1.0') {
+        return Invoke-MtRecyfBuiltInCheck -Id 'ASD.ISM-1695' -Parameter @{ MaximumInstallDelayDays = $JoursInstallationCorrectifs } -Scope $scope -Reading $reading
+    }
+    $qualified = $false
     try {
         $rings = @(Invoke-MtGraphRequest -RelativeUri "deviceManagement/deviceConfigurations?`$filter=isof('microsoft.graph.windowsUpdateForBusinessConfiguration')&`$expand=assignments" -ApiVersion beta)
-        $exclusionOnly = @($rings | Where-Object { @($_.assignments).Count -gt 0 -and @($_.assignments | Where-Object { [string]$_.target.'@odata.type' -ne '#microsoft.graph.exclusionGroupAssignmentTarget' }).Count -eq 0 } | ForEach-Object { [string]$_.displayName })
+        $withoutInclusion = @(foreach ($ring in $rings) {
+                $deadline = $ring.deadlineForQualityUpdatesInDays
+                if ($ring.qualityUpdatesPaused -eq $true -or $null -eq $deadline) { continue }
+                $total = [int]$ring.qualityUpdatesDeferralPeriodInDays + [int]$deadline + [int]$ring.deadlineGracePeriodInDays
+                if ($total -gt $JoursInstallationCorrectifs) { continue }
+                $included = @($ring.assignments | Where-Object {
+                        $type = [string]$_.target.'@odata.type'
+                        $type -and $type -notmatch '(^|\.)exclusion'
+                    }).Count -gt 0
+                if ($included) {
+                    $qualified = $true
+                    break
+                }
+                if ($ring.assignments) { [string]$ring.displayName }
+            })
     } catch {
         $status = Get-MtRecyfHttpStatus -ErrorRecord $_
-        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des anneaux de mise à jour Windows a été refusée : le test demande DeviceManagementConfiguration.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'La lecture des anneaux de mise à jour Windows a été refusée. Le test demande DeviceManagementConfiguration.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
     $result = Invoke-MtRecyfBuiltInCheck -Id 'ASD.ISM-1695' -Parameter @{ MaximumInstallDelayDays = $JoursInstallationCorrectifs } -Scope $scope -Reading $reading
-    if ($result -eq $true -and $exclusionOnly.Count -gt 0) {
-        $names = @($exclusionOnly | Select-Object -First 20 | ForEach-Object { Get-MtSafeMarkdown -Text $_ }) -join ', '
-        Add-MtTestResultDetail -Result "Contrôle intégré **ASD.ISM-1695** : réussi. $reading $scope Cette exécution n'est pas encore une réussite : investiguez.`n`n$(Format-MtRecyfCount -Count $exclusionOnly.Count -Singular 'anneau de mise à jour n''est affecté' -Plural 'anneaux de mise à jour ne sont affectés') que par exclusion ($names) : ASD.ISM-1695 compte un tel anneau comme affecté, et sa réussite peut venir de lui. Vérifiez qu'un anneau affecté à des appareils respecte le délai." -Investigate
+    if ($result -eq $true -and -not $qualified) {
+        $why = 'ASD.ISM-1695 peut compter un anneau dont toutes les affectations sont des exclusions. Vérifiez les affectations. Aucun anneau avec une inclusion ne confirme le délai déclaré.'
+        if ($withoutInclusion.Count) {
+            $names = @($withoutInclusion | Select-Object -First 20 | ForEach-Object { Get-MtSafeMarkdown -Text $_ }) -join ', '
+            $why += "`n`nAnneaux dans le délai sans inclusion confirmée (20 au plus) ($names)."
+        }
+        Add-MtTestResultDetail -Result "Contrôle intégré **ASD.ISM-1695** réussi. $reading $scope Cette exécution demande une investigation.`n`n$why" -Investigate
         return $null
     }
     return $result

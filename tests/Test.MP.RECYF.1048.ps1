@@ -9,7 +9,7 @@
     à la détection des scénarios principaux de menaces. Le test lit les catégories de journaux que le tenant propose
     et est ignoré quand une catégorie déclarée dans Recyf.CategoriesJournauxEntra n'en fait pas partie. Il lit ensuite
     les paramètres de diagnostic de Microsoft Entra ID : avec un seul, il passe les catégories déclarées à
-    CISA.MS.AAD.4.1 ; avec deux ou plus, il décide lui-même, car CISA.MS.AAD.4.1 compte alors comme activée une
+    CISA.MS.AAD.4.1 ; avec deux ou plus, il décide lui-même, car sur Maester 3.0.0 le contrôle compte alors comme activée une
     catégorie désactivée dans chacun d'eux. Il réussit quand chaque catégorie déclarée est activée dans au moins un
     paramètre. Le ReCyF ne nomme pas de catégorie : le test est ignoré quand le réglage ne reçoit pas de valeur. Une
     réussite étaye 20.4-EE pour ces journaux : un export est configuré vers une destination où la supervision peut
@@ -81,7 +81,7 @@
         return $null
     }
 
-    $scope = 'Les journaux des services autres que Microsoft Entra ID, et ce que la destination fait des journaux qu''elle reçoit, ne sont pas lus.'
+    $scope = 'Seuls les paramètres de diagnostic que cette connexion peut lire sont évalués. Les autres services et le traitement des journaux à destination sont hors du contrôle.'
     $reading = 'Une réussite étaye la mesure 20.4-EE pour les journaux de Microsoft Entra que nomme l''entité : un paramètre de diagnostic est configuré pour exporter chacun d''eux hors de Microsoft Entra ID, là où la supervision peut le collecter. Ce que reçoit la destination n''est pas lu.'
 
     # Avec deux paramètres de diagnostic ou plus, CISA.MS.AAD.4.1 (Maester 3.0.0) compte comme activée une catégorie que chacun d'eux
@@ -112,7 +112,7 @@
         $names = if ($r.Settings.Count -eq 0) { 'Aucun' } else { (@($r.Settings | ForEach-Object { Get-MtSafeMarkdown -Text $_ }) -join ', ') }
         $table += "| $($r.Category) | $names |`n"
     }
-    $intro = "$reading $scope`n`nLe test lit lui-même les $($settings.Count) paramètres de diagnostic de Microsoft Entra ID : avec deux paramètres ou plus, CISA.MS.AAD.4.1 compte comme activée une catégorie que chacun d'eux désactive."
+    $intro = "$reading $scope`n`nLe test lit lui-même les $($settings.Count) paramètres de diagnostic de Microsoft Entra ID : avec plusieurs paramètres, le tableau nomme ceux qui activent chaque catégorie."
     if ($missing.Count -gt 0) {
         Add-MtTestResultDetail -Result "$intro Cette exécution n'est pas une réussite : $(if ($missing.Count -eq 1) { '1 catégorie déclarée n''est exportée' } else { "$($missing.Count) catégories déclarées ne sont exportées" }) par aucun paramètre.`n`n$table"
         return $false

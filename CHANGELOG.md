@@ -1,5 +1,50 @@
 # Journal des modifications
 
+## 0.3.2
+
+Tous les tests gardent leur identifiant. Comme auparavant, 32 des 152 mesures du ReCyF v2.5 ont un test.
+Le pack demande toujours Maester 3.0 ou plus récent.
+
+- Vérifie les inventaires, les titulaires de rôles et les décisions de révision. Les comptes non lus, les
+  groupes masqués et les exclusions incertaines peuvent empêcher une réussite.
+- Précise le traitement des affectations Intune, des filtres, des stratégies App Control, de la cogestion
+  et du nettoyage. Lit les cibles des anneaux en beta. Accepte cinq minutes de décalage sur la
+  synchronisation. Adapte 1017 à Maester 3.1 et précise la lecture de 1048.
+- Vérifie les éléments protégés, les disques exclus et les durées de rétention. Inclut les emplacements App
+  Service et conserve les identifiants de ressources pour la pagination.
+- Compte les alertes actives distinctes avec notification, écarte les stratégies antimalware personnalisées
+  sans règle et vérifie le prérequis ORCA sur Maester 3.0. Ne compte que les exécutions réussies des
+  simulations.
+- Compare les réponses SMB aux contrôleurs recensés dans la forêt et exclut les comptes de service gérés du
+  contrôle local des ordinateurs. Une GPO liée sans rapport empêche une réussite. Une lecture SYSVOL sans
+  secret demande une vérification tant que le contrôle AD-GPOREP-19 reste distinct.
+- Conserve le verdict de synchronisation si les règles de nettoyage sont illisibles. Ignore les réglages
+  sans effet sur la protection réseau. Relit les affectations Intune par profil si la requête groupée des
+  `intents` renvoie HTTP 400. Lit jusqu’à 999 membres par page sans filtrer leur type
+  et vérifie la visibilité des groupes d’exclusion vides.
+- Avec Maester 3.0, 1017 accepte un anneau inclus dans le délai même si un autre n’a que des exclusions.
+  Lit les réglages des anciens profils Intune qui peuvent atteindre un poste et reconnaît App Control dans
+  les profils de protection des points de terminaison. Les anciens modèles demandent une vérification.
+- Écarte les révisions limitées aux principaux de service et stabilise le format des dates envoyées à Graph.
+  Une stratégie visible seulement en beta peut demander une investigation. Seule la v1.0 prouve la couverture.
+- Vérifie la rétention Azure Files dans le coffre indépendamment de la durée des instantanés.
+- Ignore 1015 en cas de réponse HTTP 401 ou 403 à la lecture des exécutions. Les autres erreurs de requête
+  donnent `Error`. Un état illisible ou une date illisible pour une exécution réussie demande une
+  vérification si aucune autre activité ne suffit.
+- Seule une entrée de diagnostic commençant par `ERROR:` en majuscules suivi d’une espace invalide une
+  réussite. Un échec reste signalé avec un avertissement. Distingue refus d’accès et erreurs du service.
+  Précise la portée des contrôles intégrés.
+- Essais sur données simulées avec Maester 3.0.0 et 3.1.0-rc04. Les changements AD restent à vérifier sur
+  un domaine réel.
+
+**Tests dont le verdict peut changer** (numéros après `MP.RECYF.`)
+
+- Les règles et prérequis propres aux tests concernent 1002, 1005, 1008, 1014–1019, 1021, 1026–1027,
+  1029, 1032–1035, 1037, 1039–1041 et 1043–1046.
+- Le traitement commun des contrôles intégrés, des erreurs et des diagnostics concerne 1001–1013,
+  1017, 1022–1031, 1034, 1036–1040, 1042, 1045 et 1047–1050.
+- La pagination Azure change aussi pour 1020 et 1042. À inventaire identique, le critère reste le même.
+
 ## 0.3.1
 
 Tous les tests gardent leur identifiant. Comme auparavant, 32 des 152 mesures du ReCyF v2.5 ont un test.

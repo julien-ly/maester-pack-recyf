@@ -19,7 +19,7 @@
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1018',
-        Title = 'Aucune vulnérabilité que Microsoft classe critique n''est encore ouverte sur un appareil au-delà du nombre de jours que fixe l''entité (5.B.4-EI/EE)',
+        Title = 'Aucune vulnérabilité que Microsoft classe critique n''est encore ouverte sur un appareil évalué au-delà du nombre de jours que fixe l''entité (5.B.4-EI/EE)',
         Product = 'defender',
         Feature = 'exposure-management',
         Area = 'devices',
@@ -57,7 +57,7 @@
         try {
             $assessed = @(Invoke-MtGraphSecurityQuery -Timespan 'P1D' -Query 'DeviceTvmSoftwareInventory | summarize AssessedDeviceCount = dcount(DeviceId)')
         } catch {
-            if ([string]$_ -notmatch $tableError -or (Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) { throw }
+            if ([string]$_ -notmatch $tableError -or (Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403 -or [string]$_ -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges|Access (is )?denied|does not contain valid permissions|does not have valid roles|InsufficientPermissions') { throw }
             $fallback = $true
             $assessed = @(Invoke-MtGraphSecurityQuery -Timespan 'P1D' -Query 'DeviceTvmSoftwareVulnerabilities | summarize AssessedDeviceCount = dcount(DeviceId)')
         }
@@ -76,7 +76,7 @@ union
         $rows = @(Invoke-MtGraphSecurityQuery -Timespan 'P1D' -Query $query)
     } catch {
         $status = Get-MtRecyfHttpStatus -ErrorRecord $_
-        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'L''exécution de requêtes de recherche avancée a été refusée : le test demande ThreatHunting.Read.All.'; return $null }
+        if ($status -in 401, 403 -or (-not $status -and [string]$_ -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges|Access (is )?denied|does not contain valid permissions|does not have valid roles|InsufficientPermissions')) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'L''exécution de requêtes de recherche avancée a été refusée : le test demande ThreatHunting.Read.All.'; return $null }
         if ([string]$_ -match $tableError) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "La recherche avancée ne peut pas résoudre une table que lit le test : $(Get-MtSafeMarkdown -Text ([string]$_))"
             return $null
@@ -99,7 +99,7 @@ union
     $late = @($rows | Where-Object { $_.Kind -eq 'Late' -and $_.CveId } | Sort-Object { [int]$_.Devices } -Descending)
     $unknown = @($rows | Where-Object { $_.Kind -eq 'Unknown' -and $_.CveId } | Sort-Object { [int]$_.Devices } -Descending)
     $devices = if ($fallback) { Format-MtRecyfCount -Count $assessedCount -Singular 'appareil qui a au moins une vulnérabilité' -Plural 'appareils qui ont au moins une vulnérabilité' } else { Format-MtRecyfCount -Count $assessedCount -Singular 'appareil qu''a évalué Defender Vulnerability Management' -Plural 'appareils qu''a évalués Defender Vulnerability Management' }
-    $lead = "Une réussite étaye la mesure 5.B.4-EI/EE pour les appareils intégrés à Microsoft Defender for Endpoint : aucune vulnérabilité que Microsoft classe critique et publiée il y a plus de $period n'y est ouverte. Les appareils qui ne sont pas intégrés à Microsoft Defender for Endpoint, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus."
+    $lead = "Une réussite étaye la mesure 5.B.4-EI/EE pour les appareils évalués par Microsoft Defender for Endpoint : aucune vulnérabilité que Microsoft classe critique et publiée il y a plus de $period n'y est ouverte. Les appareils qui ne sont pas évalués par Microsoft Defender for Endpoint, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus."
     $table = "| Vulnérabilité | Appareils | Publiée le (UTC) |`n| --- | --- | --- |`n"
     foreach ($v in @(@($late) + @($unknown) | Select-Object -First 25)) {
         $published = ConvertTo-MtRecyfUtcDate -Value $v.Published

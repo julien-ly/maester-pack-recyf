@@ -36,5 +36,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtRecyfBuiltInCheck -Id 'EIDSCA.AP08' -Reading 'Une réussite étaye la mesure 10.C.2-EI/EE pour les droits que les utilisateurs peuvent donner aux applications en leur propre nom : le consentement des utilisateurs est coupé ou limité à la stratégie à faible risque ou recommandée. Les consentements déjà donnés et ceux que permettent les rôles ne sont pas lus.'
+    Invoke-MtRecyfBuiltInCheck -Id 'EIDSCA.AP08' -Reading 'Une réussite étaye la mesure 10.C.2-EI/EE pour les droits que les utilisateurs peuvent donner aux applications en leur propre nom : le consentement des utilisateurs est coupé ou limité à la stratégie à faible risque ou recommandée. Un refus d''accès fait ignorer le test. Les consentements déjà donnés et ceux que permettent les rôles ne sont pas lus.'
 }

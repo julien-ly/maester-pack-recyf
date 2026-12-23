@@ -14,9 +14,9 @@ Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de 
 "GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
 ```
 
-**Ce qu'une réussite étaye.** Le mot de passe du compte krbtgt a changé il y a au plus un an ; une date absente fait échouer le contrôle : le domaine ne présente pas le point `vuln_krbtgt`. C'est une preuve technique pour 11.B.7-EE, pour ce point de contrôle seulement : les autres recommandations de l'ANSSI sur le cœur de confiance ne sont pas lues. Le contrôle ne montre ni que le mot de passe a été réinitialisé deux fois, comme le demandent l'ANSSI et la procédure de Microsoft, ni un changement après un soupçon de compromission. Seul ce domaine Active Directory est lu : les autres domaines et forêts, Microsoft Entra ID et les autres annuaires ne le sont pas.
+**Ce qu'une réussite étaye.** Une réussite étaye la mesure 11.B.7-EE pour le point vuln_krbtgt du recueil de l’ANSSI. Le mot de passe krbtgt du domaine a au plus un an selon la date lue. Une date absente fait également échouer le contrôle. AD-KRBTGT-01 compare l’âge lu au seuil annuel. L’heure locale du poste et l’heure UTC de la dernière modification peuvent décaler le verdict à proximité du seuil.
 
-**Ce que signifie un échec.** Le mot de passe du compte krbtgt a changé pour la dernière fois il y a plus d'un an, ou sa date de changement n'est pas lue : le contrôle compte alors une date absente comme dépassée. Lisez le résultat du contrôle sous **What Maester found**.
+**Ce que signifie un échec.** Le dernier changement date de plus d’un an ou sa date est indisponible.
 
 #### Correction
 

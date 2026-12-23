@@ -35,5 +35,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.4.1' -Scope 'Les appareils que Microsoft Intune ne gère pas, et les systèmes hors de ce tenant Microsoft 365, ne sont pas lus.' -Reading 'Une réussite étaye les mesures 9.3-EI/EE et 9.4-EE comme condition nécessaire, pour les appareils gérés par Microsoft Intune : un appareil sans stratégie de conformité est marqué comme non conforme, donc refusé là où un appareil conforme est exigé.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.4.1' -Scope 'Ce contrôle porte sur le réglage Intune que cette connexion peut lire. Il ne vérifie pas chaque appareil.' -Reading 'Une réussite étaye les mesures 9.3-EI/EE et 9.4-EE comme condition nécessaire, pour les appareils gérés par Microsoft Intune : un appareil sans stratégie de conformité est marqué comme non conforme, donc refusé là où un appareil conforme est exigé.'
 }

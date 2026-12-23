@@ -49,5 +49,18 @@
     }
 
     $jours = if ($JoursInactivite -eq 1) { '1 jour' } else { "$JoursInactivite jours" }
+    try {
+        $users = @(Invoke-MtGraphRequest -RelativeUri 'users' -Filter 'accountEnabled eq true' -Select 'id', 'userPrincipalName', 'displayName', 'userType', 'accountEnabled', 'createdDateTime', 'signInActivity' | Where-Object { $_ })
+    } catch {
+        if ((Get-MtRecyfHttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Vérifiez User.Read.All et AuditLog.Read.All.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if (-not $users.Count -or @($users | Where-Object { $null -eq $_.accountEnabled }).Count) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Aucun utilisateur activé lisible ou état accountEnabled manquant.'
+        return $null
+    }
+
     Invoke-MtRecyfBuiltInCheck -Id 'DISA.V-270204' -Parameter @{ MaximumInactiveDays = $JoursInactivite } -Reading "Une réussite étaye la mesure 10.A.5-EI/EE pour les comptes d'utilisateur de Microsoft Entra : aucun n'est resté plus de $jours sans tentative de connexion interactive, comptés depuis sa création quand il n'en a aucune. Un compte qui n'a ni l'une ni l'autre date n'est pas signalé."
 }

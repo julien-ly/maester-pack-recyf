@@ -18,7 +18,7 @@
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1026',
-        Title = 'Exchange Online filtre les types de pièces jointes à risque, seuls les administrateurs libèrent les logiciels malveillants en quarantaine, et Pièces jointes sécurisées couvre SharePoint, OneDrive et Teams (9.7-EI/EE)',
+        Title = 'Exchange Online filtre les types de pièces jointes à risque, les stratégies antimalware actives utilisent AdminOnlyAccessPolicy, et Pièces jointes sécurisées couvre SharePoint, OneDrive et Teams (9.7-EI/EE)',
         Product = 'defender',
         RelatedProduct = ('exchange', 'sharepoint', 'teams'),
         Feature = 'anti-malware',
@@ -36,5 +36,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.2.1.2', 'CIS.M365.2.1.5' -LocalCheck (Get-MtRecyfExchangeCheck -Check Quarantine) -Scope 'Les systèmes et les services hors de ce tenant Microsoft 365 ne sont pas lus.' -Reading 'Une réussite étaye la mesure 9.7-EI/EE pour la messagerie et les fichiers de collaboration : les types de pièces jointes à risque sont filtrés, seuls les administrateurs libèrent les logiciels malveillants en quarantaine, et Pièces jointes sécurisées et Documents sécurisés sont activés.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.2.1.2', 'CIS.M365.2.1.5' -LocalCheck (Get-MtRecyfExchangeCheck -Check Quarantine) -Scope 'Les systèmes et les services hors de ce tenant Microsoft 365 ne sont pas lus.' -Reading 'Une réussite étaye la mesure 9.7-EI/EE pour la messagerie et les fichiers de collaboration : les types de pièces jointes à risque sont filtrés par la stratégie par défaut, les stratégies antimalware actives utilisent AdminOnlyAccessPolicy, et Pièces jointes sécurisées et Documents sécurisés sont activés.'
 }

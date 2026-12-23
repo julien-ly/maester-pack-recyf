@@ -44,7 +44,7 @@
     try {
         $all = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/accessReviews/definitions' -Select 'id', 'displayName', 'scope')
         # Privileged Identity Management fait porter une révision de rôles sur roleAssignmentScheduleInstances ou roleEligibilityScheduleInstances.
-        $definitions = @($all | Where-Object { ([string]$_.scope.query + ' ' + [string]$_.scope.principalScopes.query + ' ' + [string]$_.scope.resourceScopes.query) -match '(?i)(^|/)roleManagement/directory/' })
+        $definitions = @($all | Where-Object { ([string]$_.scope.query + ' ' + [string]$_.scope.principalScopes.query + ' ' + [string]$_.scope.resourceScopes.query) -match '(?i)(^|/|\s)roleManagement/directory/' })
         $roleNames = @{}
         $privileged = @()
         if ($definitions.Count -gt 0) {
@@ -57,9 +57,13 @@
             }
         }
         $reviews = @(foreach ($d in $definitions) {
+                $principalQueries = @($d.scope.principalScopes | Where-Object { $_.query } | ForEach-Object { [string]$_.query })
+                if ($principalQueries.Count -and -not @($principalQueries | Where-Object { $_ -notmatch '(?:^|/)servicePrincipals(?:[/?]|$)' }).Count) { continue }
+                if ([string]$d.scope.query -match "\bisof\(\s*principal\s*,\s*'microsoft\.graph\.servicePrincipal'\s*\)" -and
+                    [string]$d.scope.query -notmatch "\bisof\(\s*principal\s*,\s*'microsoft\.graph\.(?:user|group)'\s*\)") { continue }
                 # Le rôle est nommé dans la requête, soit comme roleDefinitionId eq '<id>', soit comme roleDefinitions/<id>.
                 $q = [string]$d.scope.query + ' ' + [string]$d.scope.principalScopes.query + ' ' + [string]$d.scope.resourceScopes.query
-                $found = @([regex]::Matches($q, "(?:roleDefinitionId eq '|roleDefinitions/)([0-9a-fA-F-]{36})"))
+                $found = @([regex]::Matches($q, "(?i)(?:roleDefinitionId eq '|roleDefinitions/)([0-9a-fA-F-]{36})"))
                 $ids = @($found | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
                 # La requête est entièrement lue quand chaque mention d'une définition de rôle est une forme que l'expression lit.
                 $complete = [regex]::Matches($q, '(?i)roleDefinition').Count -eq $found.Count
@@ -71,16 +75,25 @@
                 # Chaque décision est rapprochée du rôle qu'elle révise : resource, de type directoryRole, porte l'ID de la définition de
                 # rôle (lab, 16 décembre 2026). Quand ce rôle n'est pas lu, une révision dont la requête, entièrement lue, ne nomme que des
                 # rôles privilégiés compte encore ; sinon la décision ne compte pas, et elle est signalée.
+                if ($q -match 'roleEligibilityScheduleInstances' -and $q -notmatch 'roleAssignmentScheduleInstances') {
+                    $roles += ' (éligibilités seulement)'
+                }
                 $onlyPrivileged = $complete -and $ids.Count -gt 0 -and @($ids | Where-Object { $_ -notin $privileged }).Count -eq 0
                 $instances = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/accessReviews/definitions/$($d.id)/instances" -Select 'id', 'status')
                 $ended = @($instances | Where-Object { [string]$_.status -in 'Completed', 'Applying', 'Applied' })
+                $automatic = @($instances | Where-Object { [string]$_.status -in 'AutoReviewing', 'AutoReviewed' })
+                $lastAuto = $null
                 $last = $null; $lastAny = $null; $lastUnmatched = $null
                 if ($covers) {
-                    foreach ($i in $ended) {
+                    foreach ($i in ($ended + $automatic)) {
                         $decisions = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/accessReviews/definitions/$($d.id)/instances/$($i.id)/decisions" -Select 'decision', 'reviewedDateTime', 'resource')
                         foreach ($decision in $decisions) {
                             $made = ConvertTo-MtRecyfUtcDate -Value $decision.reviewedDateTime
                             # Seuls Approuver et Refuser sont des décisions : Non révisé et Je ne sais pas n'en sont pas.
+                            if ([string]$i.status -in 'AutoReviewing', 'AutoReviewed') {
+                                if ([string]$decision.decision -in 'Approve', 'Deny' -and $made -and $made -le $now -and (-not $lastAuto -or $made -gt $lastAuto)) { $lastAuto = $made }
+                                continue
+                            }
                             if ([string]$decision.decision -notin 'Approve', 'Deny' -or -not $made -or $made -gt $now) { continue }
                             if (-not $lastAny -or $made -gt $lastAny) { $lastAny = $made }
                             $rid = if ([string]$decision.resource.type -eq 'DirectoryRole' -and [string]$decision.resource.id -match '^[0-9a-fA-F-]{36}\z') { ([string]$decision.resource.id).ToLowerInvariant() } else { $null }
@@ -92,7 +105,7 @@
                         }
                     }
                 }
-                [pscustomobject]@{ Name = [string]$d.displayName; Roles = $roles; Privileged = $covers; Ended = $ended.Count; Last = $last; LastAny = $lastAny; LastUnmatched = $lastUnmatched }
+                [pscustomobject]@{ Name = [string]$d.displayName; Roles = $roles; Privileged = $covers; Ended = $ended.Count; LastAuto = $lastAuto; Last = $last; LastAny = $lastAny; LastUnmatched = $lastUnmatched }
             })
     } catch {
         $status = Get-MtRecyfHttpStatus -ErrorRecord $_
@@ -113,11 +126,15 @@
         Add-MtTestResultDetail -Result "$lead`n`nBravo. $(Format-MtRecyfCount -Count $recent.Count -Singular 'révision des rôles privilégiés' -Plural 'révisions des rôles privilégiés' -Feminine -Verb 's''est terminée', 'se sont terminées') par des décisions prises dans l'année écoulée.`n`n$table"
         return $true
     }
+    if (@($reviews | Where-Object { $_.LastAuto -and $_.LastAuto -ge $since }).Count) {
+        Add-MtTestResultDetail -Result "Une décision récente provient d'une instance AutoReviewing ou AutoReviewed. Vérifiez la fin de la révision et les décisions prises." -Investigate
+        return $null
+    }
     if ($unread.Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas encore une réussite.`n`nUne révision qui a des décisions récentes nomme ses rôles sous une forme que le test ne lit pas, ou ses décisions récentes ne disent pas quel rôle elles révisent (À vérifier ci-dessous).`n`n$table" -Investigate
         return $null
     }
-    $why = if ($all.Count -eq 0) { 'Aucune révision d''accès n''existe dans le tenant.' } elseif ($reviews.Count -eq 0) { "Aucune révision d'accès des rôles de Microsoft Entra n'existe dans le tenant, sur $(Format-MtRecyfCount -Count $all.Count -Singular 'révision d''accès lue' -Plural 'révisions d''accès lues' -Feminine)." } elseif (@($reviews | Where-Object { $_.Privileged -is [string] -or $_.Privileged }).Count -eq 0) { "Aucune révision d'accès ne couvre tous les rôles ou un rôle privilégié (50 au plus ci-dessous).`n`n$table" } else { "Aucune révision des rôles privilégiés ne s'est terminée par une décision Approuver ou Refuser prise dans l'année écoulée (50 au plus ci-dessous).`n`n$table" }
+    $why = if ($all.Count -eq 0) { 'Aucune révision d''accès des utilisateurs trouvée.' } elseif ($reviews.Count -eq 0) { "Aucune révision des attributions de rôles Microsoft Entra aux utilisateurs n'a été trouvée, sur $(Format-MtRecyfCount -Count $all.Count -Singular 'révision d''accès lue' -Plural 'révisions d''accès lues' -Feminine)." } elseif (@($reviews | Where-Object { $_.Privileged -is [string] -or $_.Privileged }).Count -eq 0) { "Aucune révision d'accès ne couvre tous les rôles ou un rôle privilégié (50 au plus ci-dessous).`n`n$table" } else { "Aucune révision ne contient de décision Approuver ou Refuser sur un rôle privilégié prise dans l'année écoulée (50 au plus ci-dessous).`n`n$table" }
     Add-MtTestResultDetail -Result "$lead Cette exécution n'est pas une réussite.`n`n$why"
     return $false
 }

@@ -16,6 +16,8 @@ Ce test exécute le contrôle intégré [AD-SPN-12](https://maester.dev/docs/tes
 
 **Ce que signifie un échec.** Le compte Administrateur intégré du domaine a au moins un nom de principal de service. Le contrôle signale alors qu'il n'a pas pu lire les données : son propre texte est faux dans ce cas, et le test le remplace quand il lit lui-même ces noms. Lisez le résultat du contrôle sous **What Maester found**.
 
+Si la lecture du compte est refusée, vérifiez les autorisations Active Directory dans le README. Un refus entraîne un test ignoré.
+
 #### Correction
 
 Suivez la correction de [AD-SPN-12](https://maester.dev/docs/tests/AD-SPN-12).
