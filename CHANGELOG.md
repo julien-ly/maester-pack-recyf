@@ -1,5 +1,33 @@
 # Journal des modifications
 
+## 0.4.0
+
+Comme auparavant, 32 des 152 mesures du ReCyF v2.5 ont un test. Les identifiants, les rattachements et
+le minimum Maester 3.0 sont inchangés. Aucun service, réglage ou droit Graph supplémentaire.
+
+Les quatre tests suivants restent réservés aux entités essentielles. Ils reconnaissent CIS Microsoft 365
+v7 et v8. Si la correspondance avec le catalogue est inconnue ou ambiguë, le test est ignoré avec le motif.
+
+- **1001** utilise `CIS.M365.5.2.2.2` en v7 et `ASD.ISM-1504` en v8 pour la MFA de tous les utilisateurs.
+  En v8, un filtre d'exclusion d'applications avec une règle écarte la stratégie.
+- **1004** lit directement les stratégies sur les deux versions. La MFA pour tous les utilisateurs suffit,
+  comme le ciblage explicite des 15 rôles. Avec Maester 3.0.0, une stratégie pour tous qui remplit les
+  autres conditions passe donc de `Failed` à `Passed`.
+  Le résultat nomme la stratégie retenue ou détaille les motifs par stratégie candidate et les rôles manquants ou exclus.
+- **1012** conserve `CIS.M365.5.2.2.5`. La v7 vérifie 15 rôles fixes. La v8 vérifie les affectations lues,
+  y compris les éligibilités quand la licence le permet. Une exclusion d'application ou un titulaire non
+  confirmé peut demander une investigation. « Tous les utilisateurs » seul ne cible pas explicitement les
+  rôles intégrés attribués à l'échelle du tenant.
+- **1038** précise dans son titre les destinations personnalisées des signalements Outlook et Teams.
+  En v7, le verdict reste celui de `CIS.M365.8.6.1`. En v8, après la vérification Teams, le pack contrôle
+  les trois destinations Outlook. Des adresses différentes ou une copie Outlook à Microsoft sont signalées
+  sans modifier le verdict. La copie Teams à Microsoft reste un échec. Le tableau conserve les réglages
+  et leur état, mais masque les adresses dans les valeurs lues et attendues.
+
+Essais sur données simulées avec Maester 3.0.0, 3.1.0-rc04 et le code de la 3.1.0-rc37 (`1469c0149`). Les
+tests 1001, 1004 et 1012 ont aussi été lancés en lecture seule sur un tenant réel. Voir « Vérification »
+dans le README pour les limites.
+
 ## 0.3.2
 
 Tous les tests gardent leur identifiant. Comme auparavant, 32 des 152 mesures du ReCyF v2.5 ont un test.

@@ -4,11 +4,12 @@ Un [Maester Pack](https://maester.dev/docs/packs) qui rattache des contrôles de
 des mesures du
 [Référentiel Cyber France (ReCyF)](https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf)
 de l'ANSSI, version 2.5 du 17 mars 2026 : son fichier de référentiel liste les 152 mesures des 20 objectifs, et ses
-tests ne lisent que ce qu'un environnement Microsoft peut montrer. Le ReCyF est le référentiel de cybersécurité que
-mentionne le projet de loi relatif à la résilience des infrastructures critiques et au renforcement de la
-cybersécurité, adopté définitivement par le Parlement le 15 décembre 2026 : le Sénat l'a voté ce jour-là, après
-l'accord en commission mixte paritaire du 10 décembre et le vote de l'Assemblée nationale du 14 décembre. Il n'était
-pas encore promulgué le 15 décembre 2026. Dans sa version 2.5, document de travail, le ReCyF présente 20 objectifs de
+tests ne lisent que ce qu'un environnement Microsoft peut montrer.
+Le ReCyF v2.5 est la version de travail du référentiel de cybersécurité que prévoit la
+[loi n° 2026-1234 du 23 décembre 2026](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055332485) relative à la
+résilience des infrastructures critiques et au renforcement de la cybersécurité, publiée au Journal officiel du
+24 décembre 2026. Au 28 décembre 2026, les décrets d'application et la version définitive du référentiel sont encore
+attendus. Dans sa version 2.5, document de travail, le ReCyF présente 20 objectifs de
 sécurité et 152 mesures que l'ANSSI propose pour les atteindre ; ce pack ne dit pas lesquels s'imposent à une entité.
 
 **Ce que ce pack ne couvre pas.** Il ne couvre pas tout le ReCyF. Sur ses 152 mesures, 93 sont de celles qu'un
@@ -34,7 +35,12 @@ Les rattachements de ce pack valent pour la version 2.5 et seront à refaire sur
 
 L'ANSSI n'a ni réalisé, ni relu, ni approuvé ce pack : il est l'œuvre de son auteur, qui en répond seul.
 
-**Validation.** La version 0.3.2 a été vérifiée sur données simulées avec Maester 3.0.0 et 3.1.0-rc04.
+**Validation.** Les tests 1001, 1004, 1012 et 1038 de la version 0.4.0 ont été vérifiés hors ligne avec
+des données simulées sur Maester 3.0.0, 3.1.0-rc04 et le code de la 3.1.0-rc37 (`1469c0149`). Le 28
+décembre 2026, les tests 1001, 1004 et 1012 ont aussi été lancés en lecture seule sur un tenant réel
+utilisé comme lab.
+
+La version 0.3.2 a été vérifiée sur données simulées avec Maester 3.0.0 et 3.1.0-rc04.
 Les essais délégués du 22 décembre ont porté sur une copie antérieure de cette version avec Maester 3.0.0.
 Le 23 décembre, nous avons relancé huit des tests modifiés depuis, avec Microsoft Graph et Azure. Les
 observations du 16 décembre concernent la version 0.3.0. Les contrôles locaux ajoutés en 0.3.1 ont changé les
@@ -213,14 +219,14 @@ sur la connexion.
   texte du résultat, la raison ou le message d'erreur donne le résultat de chaque contrôle. Le texte du résultat
   commence par ce qu'une réussite étaye et une phrase sur ce que l'exécution ne lit pas, comme les identités hors du
   tenant Microsoft Entra, les appareils que Microsoft Intune ne gère pas ou, pour les tests d'Active Directory, ce
-  qui est hors du domaine, sauf la forêt pour 1045. Quatorze tests, `MP.RECYF.1014` à `MP.RECYF.1016`, `MP.RECYF.1018` à `MP.RECYF.1021`,
-  `MP.RECYF.1032`, `MP.RECYF.1033`, `MP.RECYF.1035`, `MP.RECYF.1041`, `MP.RECYF.1043`, `MP.RECYF.1044` et
-  `MP.RECYF.1046`, n'exécutent aucun contrôle intégré : aucun contrôle de Maester 3.0.0 n’évalue leur condition, donc
-  ils lisent le tenant eux-mêmes, par les fonctions qu'exporte Maester, et leur texte de résultat commence de la même
-  façon. Leurs erreurs de lecture se lisent par la même fonction : un refus d'accès (401, 403) fait ignorer le test
-  en nommant ce qui manque ; une limitation (429), une erreur du service (5xx) ou une erreur sans code, comme un
-  délai dépassé, le termine en erreur, sans verdict, sauf les replis que leur page décrit, comme un 404 sur un objet
-  supprimé.
+  qui est hors du domaine, sauf la forêt pour 1045. Quinze tests n'exécutent aucun contrôle intégré.
+  `MP.RECYF.1004` lit directement les stratégies d'accès conditionnel avec les deux versions de CIS.
+  `MP.RECYF.1014` à `MP.RECYF.1016`, `MP.RECYF.1018` à `MP.RECYF.1021`, `MP.RECYF.1032`,
+  `MP.RECYF.1033`, `MP.RECYF.1035`, `MP.RECYF.1041`, `MP.RECYF.1043`, `MP.RECYF.1044` et
+  `MP.RECYF.1046` lisent le tenant eux-mêmes car aucun contrôle de Maester 3.0.0 n'évalue leur condition.
+  Pour ces lectures, un refus d'accès (401 ou 403) fait ignorer le test. La raison indique ce qui manque.
+  Une limitation (429), une erreur du service (5xx) ou une erreur sans code, comme un délai dépassé,
+  termine le test en erreur, sauf les replis décrits dans sa page.
 - Catégorie. Un test dont toutes les mesures ne visent que les EE est ignoré pour une EI, et quand
   `Recyf.CategorieEntite` ne reçoit pas de valeur. Un test qui nomme une mesure EI/EE et une mesure EE,
   `MP.RECYF.1007`, `MP.RECYF.1023`, `MP.RECYF.1024`, `MP.RECYF.1028` et `MP.RECYF.1034`, tourne pour toutes les
@@ -251,12 +257,25 @@ sur la connexion.
 
 ### Maester 3.x et édition du CIS
 
-Les descriptions de 1001, 1004, 1012 et 1038 ci-dessous valent pour CIS Microsoft 365 v7. Avant d'exécuter
-respectivement 5.2.2.2, 5.2.2.1, 5.2.2.5 et 8.6.1, le pack vérifie `Benchmark.Version` et `FunctionName` dans le
-catalogue installé. La v8 réutilise ces numéros. Le test est ignoré (`Skipped`) avec une raison explicite tant que
-la correspondance reste à mettre à jour. Des métadonnées absentes ou incohérentes ne permettent pas non plus de
-conclure. En particulier, le seul réglage Teams ne suffit pas pour conclure sur Outlook. Les vérifications locales
-comptent autant que les contrôles intégrés pour déterminer le résultat du test.
+CIS v8 est arrivé avec la préversion 3.1.0-rc36. Maester 3.0.0 utilise CIS v7.
+
+Pour comparer deux rapports, utilisez les identifiants `MP.RECYF`. Le titre de 1038 change en 0.4.0 et
+certains numéros CIS changent de sens. Les tests 1001, 1004, 1012 et 1038 ne s'appliquent qu'aux entités
+essentielles. Avec `EI` ou sans catégorie, ils sont ignorés avant toute lecture de la configuration.
+
+Pour ces quatre tests, le pack recherche une seule entrée valide dans le catalogue installé. Il vérifie
+l'identifiant, le référentiel `cis-m365`, l'exigence, `Benchmark.Version` (7.0.0 ou 8.0.0) et `FunctionName`.
+Les repères respectifs sont 5.2.2.2, 5.2.2.1, 5.2.2.5 et 8.6.1. Pour 1001 en v8, le pack vérifie aussi
+l'identifiant et la fonction du contrôle ASD. Une correspondance absente, ambiguë ou inconnue donne
+`Skipped` avec son motif, avant toute lecture de la configuration, y compris le complément Outlook.
+La version du module seule ne suffit pas à identifier le catalogue.
+
+Les tests 1001, 1004 et 1012 cherchent chacun une stratégie activée qui remplit à elle seule toutes les
+conditions. Deux stratégies partielles ne s'additionnent pas. Une restriction de plateforme, d'emplacement,
+d'appareil, de client, de risque ou de flux d'authentification écarte la stratégie. Seuls les deux rôles de
+synchronisation de l'annuaire peuvent être exclus. Si plusieurs contrôles d'octroi sont sélectionnés, la
+stratégie doit les exiger ensemble. Le mode rapport seul ne suffit pas. Les exclusions de personnes, de
+groupes et de catégories d'invités ou d'utilisateurs externes ne sont pas déduites. Examinez-les séparément.
 
 Avec Maester 3.0.0, le test 1017 confirme qu’un anneau inclus respecte le délai avant de retenir une
 réussite. Avec plusieurs paramètres de diagnostic, 1048 vérifie directement les catégories sur les deux versions.
@@ -267,19 +286,20 @@ Dans ce cas, 1042 reste ignoré et 1017 vérifie aussi les affectations des anne
 
 ### MP.RECYF.1001 · 8.3-EE · partiel
 
-Exécute [`CIS.M365.5.2.2.2`](https://maester.dev/docs/tests/CIS.M365.5.2.2.2). Entités essentielles seulement.
+Entités essentielles seulement. Le pack exécute [`CIS.M365.5.2.2.2`](https://maester.dev/docs/tests/CIS.M365.5.2.2.2)
+en v7 et [`ASD.ISM-1504`](https://maester.dev/docs/tests/ASD.ISM-1504) en v8. Le contrôle 5.2.2.2 de la v8
+demande désormais des méthodes résistantes à l'hameçonnage. La MFA ordinaire suffit ici.
 
-**Ce que vérifie le contrôle.** Une stratégie d'accès conditionnel activée exige l'authentification multifacteur, ou
-une force d'authentification, pour tous les utilisateurs et toutes les applications cloud, sans condition qui la
-restreigne.
+**Ce que vérifie le contrôle.** Une stratégie d'accès conditionnel activée exige l'authentification
+multifacteur (MFA) ou une force d'authentification pour tous les utilisateurs et toutes les applications
+cloud. Seul Microsoft Rights Management Services peut être exclu par identifiant. La v7 ignore les filtres
+d'applications. La v8 écarte une stratégie qui comporte un filtre d'exclusion avec une règle. Un filtre
+d'inclusion ne déclenche pas ce rejet.
 
-**Ce qu'une réussite étaye.** Les connexions aux applications cloud de Microsoft Entra exigent l'authentification
-multifacteur, ou une force d'authentification, d'où qu'elles viennent, donc aussi depuis un système d'information
-tiers. Ne sont pas évalués : le facteur de connaissance qu'exige la mesure, les utilisateurs, groupes et types
-d'invités ou d'utilisateurs externes qu'une stratégie exclut, un filtre d'applications et les méthodes qu'admet une
-force d'authentification, qui n'accorde pas toujours l'authentification multifacteur (`requirementsSatisfied`). Les
-identités et les connexions hors de ce tenant Microsoft Entra, comme les comptes d'un autre fournisseur d'identité ou
-d'un autre annuaire, ne sont pas lues.
+**Ce qu'une réussite étaye.** La stratégie impose la MFA ou une force pour les connexions cloud qu'elle
+couvre. Le test ne vérifie ni le passage par un système d'information tiers, ni le facteur de connaissance
+demandé par la mesure, ni les méthodes d'une force personnalisée. Vérifiez aussi `requirementsSatisfied`,
+car une force ne garantit pas toujours la MFA.
 
 ### MP.RECYF.1002 · 10.A.5-EI/EE · partiel
 
@@ -313,19 +333,19 @@ d'identité ou d'un autre annuaire, ne sont pas lues.
 
 ### MP.RECYF.1004 · 8.3-EE · partiel
 
-Exécute [`CIS.M365.5.2.2.1`](https://maester.dev/docs/tests/CIS.M365.5.2.2.1). Entités essentielles seulement.
+Entités essentielles seulement. Avec CIS v7 comme avec CIS v8, le pack lit directement les stratégies
+d'accès conditionnel. `CIS.M365.5.2.2.1` sert uniquement à reconnaître le catalogue installé.
 
-**Ce que vérifie le contrôle.** Une stratégie d'accès conditionnel activée exige l'authentification multifacteur, ou
-une force d'authentification, pour 15 rôles d'administration de l'annuaire, Global Reader compris, dans toutes les
-applications cloud, sans application exclue ni condition qui la restreigne. Une stratégie pour tous les utilisateurs
-ne compte pas.
+**Ce que vérifie le contrôle.** Une stratégie activée exige la MFA ou une force d'authentification pour
+toutes les applications cloud, sans exclusion par identifiant, même pour Microsoft Rights Management
+Services. Elle cible tous les utilisateurs (`All`) ou inclut explicitement les
+[15 rôles de référence](tests/Test.MP.RECYF.1004.md), dont Global Reader. Le pack compare les identifiants
+des modèles de rôles. Exclure Global Administrator écarte la stratégie même avec `All`.
 
-**Ce qu'une réussite étaye.** Sauf si la stratégie les exclut, les comptes qui tiennent ces rôles se connectent avec
-l'authentification multifacteur, ou une force d'authentification, d'où qu'ils viennent. Ne sont pas évalués : le
-facteur de connaissance, les utilisateurs, groupes et types d'invités ou d'utilisateurs externes que la stratégie
-exclut, un filtre d'applications et les méthodes qu'admet une force d'authentification, qui n'accorde pas toujours
-l'authentification multifacteur (`requirementsSatisfied`). Les identités et les connexions hors de ce tenant
-Microsoft Entra, comme les comptes d'un autre fournisseur d'identité ou d'un autre annuaire, ne sont pas lues.
+**Ce qu'une réussite étaye.** La stratégie vise les rôles d'administration, directement ou par le choix
+de tous les utilisateurs. Le test ne lit ni les affectations réelles, ni les filtres d'applications, ni
+les méthodes admises par une force personnalisée. Le passage par un système d'information tiers et le
+facteur de connaissance restent à vérifier.
 
 ### MP.RECYF.1005 · 8.3-EE · partiel
 
@@ -444,22 +464,27 @@ annuaire, ne sont pas lues.
 
 Exécute [`CIS.M365.5.2.2.5`](https://maester.dev/docs/tests/CIS.M365.5.2.2.5). Entités essentielles seulement.
 
-**Ce que vérifie le contrôle.** Une stratégie d'accès conditionnel activée exige, pour les 15 rôles de
-`MP.RECYF.1004` dans toutes les applications cloud, une force d'authentification qui n'admet que Windows Hello
-Entreprise ou les informations d'identification de plateforme, les clés d'accès (FIDO2) ou l'authentification par
-certificat multifacteur.
+**Ce que vérifie le contrôle.** Une stratégie activée exige une force résistante à l'hameçonnage dans
+toutes les applications cloud. Les méthodes retenues sont Windows Hello Entreprise ou les informations
+d'identification de plateforme, les clés d'accès FIDO2 et le certificat multifacteur.
 
-**Ce qu'une réussite étaye.** La partie authentification de l'administrateur de la mesure, avec des méthodes
-résistantes à l'hameçonnage, pour ces rôles. Ni le chiffrement des communications, assuré par Microsoft, ni leur
-conformité aux recommandations de l'ANSSI, ni les exclusions de la stratégie. Les identités et les connexions hors de
-ce tenant Microsoft Entra, comme les comptes d'un autre fournisseur d'identité ou d'un autre annuaire, ne sont pas
-lues.
+- **CIS v7** exige les 15 rôles de `MP.RECYF.1004` dans la stratégie et au moins une des méthodes citées,
+  sans autre combinaison. Une application explicitement exclue écarte la stratégie. Les affectations et
+  les filtres d'applications ne sont pas lus.
+- **CIS v8** reconnaît la force intégrée **Phishing-resistant MFA** par son identifiant et vérifie les
+  combinaisons des forces personnalisées. Le périmètre dépend des affectations d'annuaire lues, y compris
+  les éligibilités quand la licence le permet. Pour un rôle intégré attribué à l'échelle du tenant, le
+  rôle doit figurer explicitement dans la stratégie. « Tous les utilisateurs » seul ne suffit donc pas.
+  Pour un rôle personnalisé ou de portée limitée, le titulaire peut être ciblé par `All`, directement ou,
+  pour un utilisateur, via un groupe inclus dont il est membre direct ou indirect.
 
-**Interprétation.** La mesure demande des mécanismes de chiffrement et d'authentification conformes à l'état de l'art
-tel que le recommande l'ANSSI. Le contrôle ne lit aucune de ces recommandations : il montre qu'une force
-d'authentification résistante à l'hameçonnage est exigée pour ces rôles, et lire ce réglage comme la part
-authentification de l'administrateur de cette protection est notre lecture. La conformité aux recommandations de
-l'ANSSI n'est pas évaluée, comme pour `MP.RECYF.1021` et `MP.RECYF.1022`.
+En v8, sans affectation exploitable, le test est ignoré. Si chaque stratégie admissible exclut une
+application ou laisse un titulaire à confirmer, le résultat est `Investigate`. Une seule stratégie
+complète sans ces réserves suffit pour réussir.
+
+**Ce qu'une réussite étaye.** Nous rattachons cette exigence au volet authentification de l'administrateur
+de 19.10-EE. Le résultat ne garantit ni la protection effective de chaque personne, ni le chiffrement des
+communications, ni la conformité aux recommandations de l'ANSSI.
 
 ### MP.RECYF.1013 · 20.4-EE · partiel
 
@@ -1109,17 +1134,25 @@ Maester found**.
 
 ### MP.RECYF.1038 · 12.2-EE · partiel
 
-Exécute [`CIS.M365.8.6.1`](https://maester.dev/docs/tests/CIS.M365.8.6.1). Entités essentielles seulement.
+**La stratégie précise les destinations personnalisées des signalements Outlook et Teams (12.2-EE)**
 
-**Ce que vérifie le contrôle.** Pour CIS v7, `CIS.M365.8.6.1` lit la stratégie globale de messagerie Teams et la
-stratégie de signalement. L’envoi des signalements Teams à Microsoft fait échouer le contrôle sur les deux versions.
-Maester 3.0.0 vérifie la présence des adresses pour les courriers indésirables, légitimes et d’hameçonnage sans les
-comparer ni lire l’adresse Teams. Maester 3.1.0-rc04 exige la même boîte pour les quatre types de signalements et
-refuse aussi l’envoi à Microsoft des signalements Outlook (`EnableReportToMicrosoft`).
+Entités essentielles seulement. [`CIS.M365.8.6.1`](https://maester.dev/docs/tests/CIS.M365.8.6.1) lit
+la stratégie de messagerie globale Teams et la stratégie de signalement dans Exchange Online. Une copie
+Teams à Microsoft fait toujours échouer le test.
 
-**Ce qu'une réussite étaye.** La stratégie active les destinations personnalisées pour les signalements des employés
-dans Outlook et Teams. Aucune des deux versions ne vérifie la règle d’acheminement ni la livraison. Une règle
-désactivée peut empêcher la livraison. Une autre version CIS demande de revoir la correspondance.
+- **Maester 3.0.0, CIS v7** vérifie les options de personnalisation et les trois adresses Outlook sans les
+  comparer, lire l'adresse Teams ni vérifier la copie Outlook à Microsoft.
+- **Maester 3.1.0-rc04, CIS v7** exige une même adresse unique pour les quatre types de signalements et
+  refuse aussi la copie Outlook à Microsoft.
+- **CIS v8** vérifie que le signalement Teams est autorisé, avec une destination personnalisée active et
+  au moins une adresse non vide. En cas de réussite, le pack vérifie sur la même stratégie mise en cache
+  que la personnalisation est active et qu'au moins une adresse est renseignée pour chacun des trois types
+  de courrier Outlook (indésirable, légitime et hameçonnage). Des adresses différentes, y compris plusieurs
+  adresses Teams, et une copie Outlook à Microsoft sont signalées sans changer le verdict.
+
+**Ce qu'une réussite étaye.** La stratégie prévoit des destinations personnalisées pour les signalements
+des employés. Le pack masque les adresses. La propriété des boîtes, l'acheminement, la livraison et les
+canaux des clients, usagers, prestataires et fournisseurs restent à vérifier.
 
 ### MP.RECYF.1039 · 12.3-EI/EE · partiel
 
@@ -1416,10 +1449,10 @@ développement hors de Microsoft, ne sont pas lues.
 Lire un résultat :
 
 - Une réussite étaye ce qu'affirment les contrôles, dans le périmètre qu'ils évaluent.
-- Un échec est un écart à la configuration qu'attend un contrôle, qui peut être plus stricte que la mesure, ou
-  différente. La mesure 8.3-EE ne vise que les accès depuis un système d'information tiers : une stratégie qui exige
-  l'authentification multifacteur seulement hors des emplacements de confiance de l'entité fait échouer
-  `CIS.M365.5.2.2.2` et peut mettre en œuvre la mesure.
+- Un échec indique un écart à la configuration attendue. La mesure 8.3-EE ne vise que les accès depuis un
+  système d'information tiers. Une stratégie qui exige la MFA seulement hors des emplacements de confiance
+  peut donc répondre au besoin de l'entité et échouer à `MP.RECYF.1001`. Le contrôle utilisé est
+  `CIS.M365.5.2.2.2` en v7 et `ASD.ISM-1504` en v8.
 - Un test ignoré n'est pas une réussite. `MP.RECYF.1010` est ignoré avec les réglages de consentement par défaut de
   Microsoft, `MP.RECYF.1008` quand le tenant n'a pas de boîte partagée, et un test dont le réglage ne reçoit pas de
   valeur est ignoré avec la raison. Sans la connexion à Active Directory, Maester rapporte les tests d'Active
@@ -1666,6 +1699,20 @@ le reprend quand il sort de préversion ou quand une version de Maester contient
 
 ## Vérification
 
+### Pack 0.4.0 · Vérification hors ligne et essai réel
+
+Les essais des tests 1001, 1004, 1012 et 1038 ont utilisé des données simulées avec Maester 3.0.0 et
+3.1.0-rc04 (CIS v7), puis le code de la 3.1.0-rc37 (`1469c0149`) (CIS v8). Ils couvrent les stratégies
+d'accès conditionnel, les destinations Outlook et Teams, la catégorie EI, l'absence de catégorie et les
+correspondances de catalogue inconnues.
+
+Le 28 décembre 2026, nous avons aussi lancé trois de ces tests en lecture seule, en mode délégué et pour
+la catégorie EE, sur un tenant réel utilisé comme lab : 1004 avec Maester 3.0.0 et la 3.1.0-rc37, 1001 et
+1012 avec la 3.1.0-rc37 seulement. Les verdicts et leurs motifs correspondaient aux stratégies lues
+séparément. Un tenant ne montre qu'un résultat par test : les autres résultats, ainsi que 1038, n'ont été
+vérifiés que sur données simulées.
+
+
 ### 22 décembre 2026 · Pack 0.3.2
 
 Nous avons exécuté le pack en lecture seule, en mode délégué, avec Maester 3.0.0 et PowerShell 7.7.0, pour
@@ -1854,8 +1901,8 @@ Ce pack est lié au pack [NIS2](https://github.com/julien-ly/maester-pack-nis2),
 est d'abord proposé au cœur de Maester, le pack NIS2 évolue ensuite, puis ce pack reprend ses nouveautés qui ont une
 mesure correspondante dans le ReCyF. [CORRESPONDANCE.md](CORRESPONDANCE.md) donne la table des tests du pack NIS2 et
 des mesures du ReCyF, vérifiée sur le texte de la version 2.5 : 24 des 74 tests du pack NIS2 n'ont pas donné de test
-distinct ici, faute de mesure, ou parce qu'un test de ce pack exécute déjà le même contrôle. Cette version est
-alignée sur le pack NIS2 v0.3.0 au 15 décembre 2026.
+distinct ici, faute de mesure, ou parce qu'un test de ce pack exécute déjà le même contrôle. Les rattachements
+datent du pack NIS2 v0.3.0 au 15 décembre 2026. La version 0.4.0 précise les lectures utilisées en CIS v7 et v8.
 
 ## Autorisations
 
@@ -1867,10 +1914,10 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 
 | Test | Contrôle | Autorisations Microsoft Graph | Licence |
 | --- | --- | --- | --- |
-| `MP.RECYF.1001` | `CIS.M365.5.2.2.2` | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.RECYF.1001` | `CIS.M365.5.2.2.2` en v7, `ASD.ISM-1504` en v8 | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.RECYF.1002` | `DISA.V-270204` | User.Read.All, AuditLog.Read.All | Microsoft Entra ID P1 |
 | `MP.RECYF.1003` | `CISA.MS.AAD.8.1` | Policy.Read.All | |
-| `MP.RECYF.1004` | `CIS.M365.5.2.2.1` | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.RECYF.1004` | Lecture directe des stratégies en v7 et v8 | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.RECYF.1005` | `MT.1008` | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.RECYF.1006` | `CIS.M365.5.2.2.3` | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.RECYF.1007` | `MT.1014` | Policy.Read.All | Microsoft Entra ID P1 |
@@ -1878,7 +1925,7 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 | `MP.RECYF.1009` | `CIS.M365.5.1.2.2` | Policy.Read.All | |
 | `MP.RECYF.1010` | `EIDSCA.AP08` | Policy.Read.All | |
 | `MP.RECYF.1011` | `CIS.M365.5.3.4`, `CIS.M365.5.3.5` | RoleManagement.Read.Directory, ou RoleManagementPolicy.Read.Directory, plus étroite | Microsoft Entra ID P2 ou Microsoft Entra ID Governance |
-| `MP.RECYF.1012` | `CIS.M365.5.2.2.5` | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.RECYF.1012` | `CIS.M365.5.2.2.5` | Policy.Read.All. En v8 uniquement, LicenseAssignment.Read.All pour les licences, RoleManagement.Read.Directory pour les définitions et affectations de rôles et GroupMember.Read.All si l'appartenance transitive à un groupe inclus doit être vérifiée. | Microsoft Entra ID P1. P2 ou Governance pour les éligibilités en v8. |
 | `MP.RECYF.1013` | `CIS.M365.3.1.1` | Aucune : il lit Exchange Online. | |
 | `MP.RECYF.1014` | Ses propres requêtes | Policy.Read.All, et User.Read.All pour résoudre un compte d'accès d'urgence déclaré par son nom d'utilisateur principal. Agreement.Read.All, que Connect-Maester ne demande pas, avec, en délégué, le rôle Lecteur de sécurité au minimum pour le compte connecté ; la page de Microsoft Learn de cette lecture indique qu'aucune autorisation d'application n'est prise en charge, mais la référence des autorisations de Microsoft Graph la donne en application. Sans elle, les conditions sont rapportées comme non lues, et le résultat vient des stratégies qui nomment leur ID | Microsoft Entra ID P1 |
 | `MP.RECYF.1015` | Ses propres requêtes | AttackSimulation.Read.All, que Connect-Maester ne demande pas : en délégué, consentez-la une fois pour l'application avec laquelle Maester se connecte ; en mode application, donnez-la à l'application. Les campagnes de formation sont lues par Microsoft Graph beta, que Microsoft peut changer | Microsoft Defender for Office 365 Plan 2 |
@@ -1907,7 +1954,7 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 | `MP.RECYF.1035` | Ses propres requêtes | AuditLog.Read.All, RoleManagement.Read.Directory, qui couvre les affectations de rôle actives et éligibles, GroupMember.Read.All et Device.Read.All ; PrivilegedEligibilitySchedule.Read.AzureADGroup pour les membres éligibles des groupes assignables à un rôle, que Connect-Maester ne demande pas : sans elle, le test est ignoré quand un tel groupe détient un rôle, et la raison la nomme. En délégué, le compte connecté doit aussi avoir un rôle qui lit tout cela, comme Lecteur général : les membres éligibles d'un groupe assignable à un rôle ne se lisent qu'avec Lecteur général ou Administrateur de rôle privilégié, ou en membre ou propriétaire du groupe, et Lecteur de sécurité ou Lecteur de rapports, qui lisent les journaux de connexion, n'y suffisent pas | Microsoft Entra ID P1 ; P2 ou Microsoft Entra ID Governance pour les affectations éligibles |
 | `MP.RECYF.1036` | `AD-KRBTGT-01` | Aucune dans Microsoft Graph : il lit le compte krbtgt dans Active Directory |  |
 | `MP.RECYF.1037` | `AD-USER-29` et vérification locale des ordinateurs | Aucune dans Microsoft Graph : ils lisent les comptes d'ordinateur et d'utilisateur et les contrôleurs de domaine dans Active Directory |  |
-| `MP.RECYF.1038` | `CIS.M365.8.6.1` | Aucune requête Microsoft Graph du contrôle : il lit Microsoft Teams, par le module MicrosoftTeams, et Exchange Online. En mode application, Microsoft Teams PowerShell demande l'autorisation Microsoft Graph Organization.Read.All pour toutes ses commandes, que `Uses.GraphScopes` ne contient pas, et tient ses droits d'un rôle Microsoft Entra donné à l'application, comme le décrit [Application-based authentication in Teams PowerShell Module](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) ; ce mode n'a pas été vu au lab |  |
+| `MP.RECYF.1038` | `CIS.M365.8.6.1` et, en v8, complément Outlook | Lecture de `Get-CsTeamsMessagingPolicy` (Global) dans Teams et de `Get-ReportSubmissionPolicy` dans Exchange Online. Aucune requête Graph propre au contrôle. En mode application, [Teams PowerShell](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) demande Organization.Read.All, absent de `Uses.GraphScopes`, et un rôle Microsoft Entra sur l'application. Ce mode reste à vérifier. | Aucune licence déclarée par le contrôle en 3.0.0. En 3.1.0-rc04 et en CIS v8, `ATP_ENTERPRISE` ou `DEFENDER_XDR` si Maester vérifie les licences et en connaît la liste. |
 | `MP.RECYF.1039` | Vérification locale des notifications | LicenseAssignment.Read.All, pour lire les licences du tenant (`subscribedSkus`) et savoir si le Plan 2 est là ; les stratégies d'alerte sont lues par Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
 | `MP.RECYF.1039` | `ORCA.242` | Aucune : il lit Exchange Online et Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 ; l'investigation et la réponse automatisées, que lancent les alertes, demandent le Plan 2 |
 | `MP.RECYF.1040` | `CISA.MS.AAD.7.7` | RoleManagement.Read.Directory, ou RoleManagementPolicy.Read.Directory, plus étroite | Microsoft Entra ID P2 ou Microsoft Entra ID Governance |
@@ -1923,6 +1970,20 @@ l'avait pas, et, sans `Recyf.ConditionsUtilisationId`, le test n'a rien eu à li
 | `MP.RECYF.1048` | `CISA.MS.AAD.4.1` | Aucune dans Microsoft Graph : le test et son contrôle lisent les paramètres de diagnostic de Microsoft Entra ID et leurs catégories par Azure Resource Manager (opérations `microsoft.aadiam/diagnosticSettings/read` et `microsoft.aadiam/diagnosticSettingsCategories/read`), au niveau du tenant dans Azure. Reader sur un abonnement ne les donne pas ; le plus petit rôle qui le fait n'a pas été établi | Microsoft Entra ID P1 pour l'export des journaux de connexion |
 | `MP.RECYF.1049` | `MT.1100` | Aucune dans Microsoft Graph : il lit les paramètres de diagnostic de Microsoft Intune par Azure Resource Manager (opération `Microsoft.Intune/diagnosticSettings/read`), au niveau du tenant dans Azure. Reader sur un abonnement ne la donne pas ; le plus petit rôle qui le fait n'a pas été établi | Microsoft Intune Plan 1 |
 | `MP.RECYF.1050` | `AZDO.1002`, `AZDO.1010` | Aucune dans Microsoft Graph : il lit l'audit de l'organisation Azure DevOps, par le module ADOPS. Microsoft documente pour l'audit l'appartenance au groupe Project Collection Administrators, ou les autorisations View audit log et, pour les flux, Manage audit streams ; une application OAuth lit le journal d'audit avec l'étendue `vso.auditlog`. Le flux d'audit demande un utilisateur, pas un principal de service. Les exécutions du 15 décembre 2026 ont eu lieu avec un compte qui administre l'organisation |  |
+
+Pour `MP.RECYF.1001`, `MP.RECYF.1004` et `MP.RECYF.1012`, `Policy.Read.All` permet de lire les stratégies
+d'accès conditionnel. Maester 3.0.0 lit les stratégies autonomes. La 3.1.0-rc04 et la 3.1.0-rc37
+lisent aussi les plans et leurs règles effectives. En délégué, la lecture des plans demande également un
+rôle Entra compatible, comme Administrateur de l'accès conditionnel ou un rôle personnalisé adapté. Si seuls
+les plans sont inaccessibles (réponse 400, 401, 403 ou 404 reconnue par Maester), un avertissement limite
+le résultat aux stratégies autonomes. Un refus global de lecture des stratégies fait ignorer le test.
+
+Pour `MP.RECYF.1012` en v8, `RoleManagement.Read.Directory` couvre les deux lectures PIM des affectations
+et des éligibilités de rôles d'annuaire. Sans P2 ou Governance, ou sur `AadPremiumLicenseRequired`, le
+rapport précise que seules les affectations actives sont contrôlées. Un autre refus global ne permet pas
+ce repli. Les droits de lecture des rôles ne garantissent pas la visibilité des titulaires ni des membres
+masqués des groupes.
+
 
 En mode application, `MP.RECYF.1002` lit l'activité de connexion avec User.Read.All et AuditLog.Read.All. Microsoft
 documente que cette lecture a besoin de Directory.Read.All pour obtenir les informations de licence du tenant quand

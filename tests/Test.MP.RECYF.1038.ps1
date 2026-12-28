@@ -1,22 +1,23 @@
 ﻿function Test-MtRecyfSignalementMessagesSuspects {
     <#
     .SYNOPSIS
-    Exécute CIS.M365.8.6.1 comme preuve technique pour la mesure 12.2-EE du ReCyF v2.5 de l'ANSSI.
+    Vérifie le signalement dans la stratégie globale Teams et les destinations personnalisées dans Exchange
+    Online.
 
     .DESCRIPTION
-    CIS v7 lit la stratégie globale de messagerie Teams et la stratégie de signalement. L’envoi des signalements
-    Teams à Microsoft fait échouer le contrôle sur les deux versions. Maester 3.0.0 lit les trois adresses Outlook
-    sans comparer les destinations. Maester 3.1.0-rc04 exige la même boîte pour les quatre types de signalements et
-    refuse aussi l’envoi à Microsoft des signalements Outlook. Aucune des deux versions ne vérifie la règle
-    d’acheminement ni la livraison.
-    Le test ne vise que les entités essentielles et reste sans verdict si leur catégorie est inconnue.
+    Le test exécute CIS.M365.8.6.1. En CIS v8, après une réussite pour Teams, il reprend la première stratégie
+    Exchange en cache. Chaque option Outlook doit avoir une destination personnalisée active avec au moins une
+    adresse non vide. Le test couvre les signalements du personnel dans Teams Global et Outlook. Une copie
+    Teams à Microsoft le fait échouer. L’acheminement, la livraison, les propriétaires des destinations, les
+    signalements externes et les autres canaux ne sont pas vérifiés. La mesure 12.2-EE vise uniquement les
+    entités essentielles.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
     #>
     [MaesterTest(
         Id = 'MP.RECYF.1038',
-        Title = 'La stratégie de signalement désigne une boîte de l''organisation (12.2-EE)',
+        Title = 'La stratégie précise les destinations personnalisées des signalements Outlook et Teams (12.2-EE)',
         Product = 'teams',
         RelatedProduct = 'defender',
         Feature = 'messaging',
@@ -48,5 +49,8 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.8.6.1' -Scope 'Les signalements des clients, des prestataires et des fournisseurs, et les canaux autres qu''Outlook et Microsoft Teams, ne sont pas lus.' -Reading 'Une réussite étaye la mesure 12.2-EE pour les messages signalés par les employés. La stratégie active les destinations personnalisées pour Outlook et Teams. Des deux versions testées, seule Maester 3.1.0-rc04 exige une boîte commune et vérifie que les signalements Outlook ne vont pas aussi à Microsoft. Aucune ne vérifie la livraison.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.8.6.1' `
+        -Reading 'Pour la mesure 12.2-EE, CIS v7 vérifie les destinations personnalisées Outlook et Teams. Maester 3.0.0 ne lit pas l''adresse Teams. La rc04 exige une seule adresse commune et aucune copie Outlook à Microsoft.' `
+        -ReadingV8 'Pour la mesure 12.2-EE, CIS v8 vérifie le signalement Teams. Sur la même stratégie, le pack vérifie les destinations personnalisées des courriers indésirables, légitimes et d''hameçonnage. Les différences d''adresses et la copie Outlook à Microsoft sont informatives.' `
+        -Scope 'Le test couvre les signalements du personnel dans Teams Global et Outlook. Une copie Teams à Microsoft le fait échouer. L''acheminement, la livraison, les propriétaires des destinations, les signalements externes et les autres canaux ne sont pas vérifiés.'
 }

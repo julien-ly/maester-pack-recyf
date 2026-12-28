@@ -1,21 +1,15 @@
 ﻿function Test-MtRecyfAuthentificationResistanteAdministration {
     <#
     .SYNOPSIS
-    Exécute CIS.M365.5.2.2.5 comme preuve technique pour la mesure 19.10-EE du ReCyF v2.5 de l'ANSSI.
+    Vérifie la force d’authentification résistante à l’hameçonnage exigée pour les administrateurs par
+    CIS.M365.5.2.2.5.
 
     .DESCRIPTION
-    La mesure 19.10-EE demande que les communications associées à des actions d'administration soient protégées par
-    des mécanismes de chiffrement et d'authentification conformes à l'état de l'art tel que le recommande l'ANSSI.
-    Elle ne vise que les entités essentielles : le test est ignoré pour une entité importante, et quand le réglage
-    Recyf.CategorieEntite ne reçoit pas de valeur. CIS.M365.5.2.2.5 lit les stratégies d'accès conditionnel et
-    réussit quand une stratégie activée exige, pour 15 rôles d'administration de l'annuaire dans toutes les
-    applications cloud, une force d'authentification qui n'admet que Windows Hello Entreprise ou les informations
-    d'identification de plateforme, les clés d'accès (FIDO2) ou l'authentification par certificat multifacteur, sans
-    application exclue ni condition qui la restreigne. Une stratégie pour tous les utilisateurs ne compte pas. Il ne
-    lit ni les utilisateurs, groupes et types d'invités ou d'utilisateurs externes qu'une stratégie exclut, ni un
-    filtre d'applications. Une réussite étaye la partie authentification de l'administrateur de 19.10-EE pour les
-    comptes qui tiennent ces rôles. Elle ne montre ni le chiffrement des communications, ni leur conformité aux
-    recommandations de l'ANSSI.
+    CIS v7 contrôle 15 rôles fixes. CIS v8 contrôle les rôles intégrés attribués à l’échelle de l’annuaire et
+    les titulaires de rôles personnalisés ou à portée limitée. Le test conserve toute demande d’investigation
+    de Maester. Le test ne vérifie ni les exclusions d’utilisateurs, de groupes et de catégories d’invités, ni
+    le chiffrement des communications, ni la conformité aux recommandations de l’ANSSI, ni les méthodes
+    réellement utilisées. La mesure 19.10-EE vise uniquement les entités essentielles.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
@@ -54,5 +48,8 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.5' -Reading 'Une réussite étaye la partie authentification de l''administrateur de la mesure 19.10-EE pour les comptes qui tiennent les 15 rôles d''administration que liste le contrôle : une stratégie d''accès conditionnel activée exige pour eux une authentification résistante à l''hameçonnage dans toutes les applications cloud. Non évalués : le chiffrement des communications, la conformité aux recommandations de l''ANSSI, les utilisateurs, groupes et types d''invités ou d''utilisateurs externes que la stratégie exclut, et un filtre d''applications.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.5' `
+        -Reading 'Pour la mesure 19.10-EE, CIS v7 vérifie qu''une stratégie inclut explicitement les 15 rôles d''administration et exige une authentification résistante à l''hameçonnage dans toutes les applications cloud. Les filtres d''applications et les affectations réelles ne sont pas évalués.' `
+        -ReadingV8 'Pour la mesure 19.10-EE, CIS v8 vérifie la résistance à l''hameçonnage pour les affectations lues par Maester. Il examine les affectations actives et, si disponibles, les éligibilités. Une application exclue ou un groupe non vérifié peut demander une investigation.' `
+        -Scope 'Le test ne vérifie ni les exclusions d''utilisateurs, de groupes et de catégories d''invités, ni le chiffrement des communications, ni la conformité aux recommandations de l''ANSSI, ni les méthodes réellement utilisées.'
 }

@@ -50,6 +50,9 @@
         [Parameter(Mandatory)]
         [string] $Reading,
 
+        [Parameter()]
+        [string] $ReadingV8,
+
         # Les valeurs des paramètres du contrôle, comme @{ MaximumInactiveDays = 90 }. Avec un seul contrôle seulement.
         [Parameter()]
         [hashtable] $Parameter,
@@ -85,28 +88,38 @@
     $french = @{ Passed = 'réussi'; Failed = 'échoué'; Investigate = 'à investiguer'; Skipped = 'ignoré'; NotRun = 'non exécuté'; Error = 'erreur' }
     $maester = Get-Module -Name Maester | Sort-Object Version -Descending | Select-Object -First 1
     $version = if ($maester) { [string]$maester.Version } else { 'inconnue' }
-    # Ces numéros CIS existent encore en v8 mais la condition a changé.
+    # Ces numéros servent de repères. Chacun des quatre tests en demande un seul.
     $v7 = @{
         'CIS.M365.5.2.2.1' = 'Test-MtCisMfaForAdminRole'
         'CIS.M365.5.2.2.2' = 'Test-MtCisMfaForEveryUser'
         'CIS.M365.5.2.2.5' = 'Test-MtCisPhishingResistantMfaForAdmin'
         'CIS.M365.8.6.1'   = 'Test-MtCisTeamsReportSecurityConcerns'
     }
+    $direct = $false
     $mappingUnknown = $false
     $checks = @(foreach ($checkId in $Id) {
             # Un contrôle que cette version de Maester n'a pas, ou qui ne prend pas le paramètre qu'on lui passe, n'est
             # pas exécuté : le test est ignoré avec la raison, jamais en échec ni en erreur.
             $matchesById = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId })
             $known = if ($matchesById.Count -eq 1) { $matchesById[0] }
+            $isV8 = $known.Benchmark.Version -eq '8.0.0'
+            $expected = if ($isV8 -and $checkId -eq 'CIS.M365.5.2.2.1') { 'Test-MtCisMfaStrengthForEveryUser' }
+            elseif ($isV8 -and $checkId -eq 'CIS.M365.5.2.2.2') { 'Test-MtCisPhishingResistantMfaForEveryUser' }
+            else { $v7[$checkId] }
             $missing = if (-not $known) {
                 if ($matchesById.Count -gt 1) { 'plusieurs définitions portent cet identifiant' }
                 else { "le Maester installé ($version) ne l'a pas" }
             } elseif ($v7.ContainsKey($checkId) -and (
-                    -not $known.IsValid -or $known.Benchmark.Version -ne '7.0.0' -or $known.FunctionName -ne $v7[$checkId] -or
+                    -not $known.IsValid -or $known.Benchmark.Version -notin '7.0.0', '8.0.0' -or $known.FunctionName -ne $expected -or
                     $known.Benchmark.Framework -ne 'cis-m365' -or $known.Benchmark.Requirement -ne $checkId.Substring(9))) {
                 $mappingUnknown = $true
-                if ($known.Benchmark.Version -like '8.*') { 'le contrôle CIS est passé en v8. La correspondance du pack doit être mise à jour' }
-                else { 'le contrôle CIS v7 attendu n''a pas pu être confirmé. Vérifiez la correspondance du pack' }
+                'le référentiel CIS, la mesure ou la fonction ne correspond à aucune définition prise en charge. Aucun résultat utilisé'
+            } elseif ($isV8 -and $checkId -eq 'CIS.M365.5.2.2.2') {
+                $checkId = 'ASD.ISM-1504'
+                $asd = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId })
+                if ($asd.Count -ne 1 -or -not $asd[0].IsValid -or $asd[0].FunctionName -ne 'Test-MtAsdMfaAllUsers') {
+                    'le contrôle australien attendu pour la MFA n''a pas pu être identifié de façon unique'
+                }
             } elseif ($Parameter -and $known.PSObject.Properties['Parameters']) {
                 $names = @($known.Parameters | ForEach-Object { [string]$_.Name })
                 $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
@@ -124,6 +137,15 @@
                     Line   = "Le contrôle intégré $checkId n'a pas été exécuté : $missing."
                     Body   = "Non exécuté : $missing."
                 }
+                continue
+            }
+            if ($v7.ContainsKey($known.Id)) {
+                if ($isV8 -and $ReadingV8) { $Reading = $ReadingV8 }
+                $Reading = 'Catalogue CIS {0}. {1}' -f $known.Benchmark.Version, $Reading
+            }
+            if ($checkId -eq 'CIS.M365.5.2.2.1') {
+                $direct = $true
+                Get-MtRecyfPolicyEvidence
                 continue
             }
             $run = @{ Id = $checkId }
@@ -177,10 +199,39 @@
             }
             $text = if ($row -and $row.ResultDetail -and $row.ResultDetail.TestResult) { [string]$row.ResultDetail.TestResult } else { '' }
             $text = ($text -replace '%TestResult%', '').Trim()
+            if ($checkId -eq 'CIS.M365.8.6.1') {
+                # Ne conserver que les réglages et états connus. La rc04 affiche aussi une adresse dans Expected.
+                $expectedColumn = $text -cmatch '(?m)^\| Setting \| Value \| Expected \| Status \|\r?$'
+                $switches = 'AllowSecurityEndUserReporting(?: \(Teams Global messaging policy\))?|EnableReportToMicrosoft|' +
+                    'ReportChatMessage(?:ToCustomizedAddress)?Enabled|Report(?:Junk|NotJunk|Phish)ToCustomizedAddress'
+                # Les adresses de Maester 3.0.0 peuvent contenir des barres verticales et des sauts de ligne.
+                $table = foreach ($line in ($text -replace '(?<!\|)\r?\n(?!\| )', ' ' -split '\r?\n')) {
+                    if ($line -cmatch '^\| (?:Policy|Setting) \| Value \| (?:Expected \| )?Status \|$' -or
+                        $line -cmatch '^\|(?: --- \|){3,4}$' -or
+                        $line -cmatch "^\| (?:$switches) \| (?:True|False|Not set|) \| (?:(?:True|False) \| )?(?:✅ Pass|❌ Fail) \|$") {
+                        $line
+                    } elseif ($line -cmatch '^\| (Report(?:Junk|NotJunk|Phish|ChatMessage)Addresses) \| (.*) \| (✅ Pass|❌ Fail|Information) \|$') {
+                        $setting, $values, $state = $Matches[1], $Matches[2], $Matches[3]
+                        $cells = if ($expectedColumn) { $values -split ' \| ', 2 } else { $values }
+                        $safe = foreach ($cell in $cells) {
+                            if ($cell -cin 'NULL', 'Not set', 'One reporting mailbox') { $cell }
+                            else { (@('adresse renseignée') * [math]::Max(1, $cell.Split('@').Count - 1)) -join ', ' }
+                        }
+                        "| $setting | $($safe -join ' | ') | $state |"
+                    }
+                }
+                $text = $table -join "`n"
+            }
+            if ($checkId -eq 'CIS.M365.5.2.2.5' -and $result -eq 'Failed') {
+                $text = 'Cibler tous les utilisateurs ne compte pas comme une inclusion explicite des rôles d''annuaire requis.' + "`n`n$text"
+            }
             if ($row -and @($exact | Where-Object { @($_.Diagnostics) -clike 'ERROR: *' }).Count -gt 0) {
                 $notice = 'Le contrôle signale ERROR: dans Diagnostics. Vérifiez sa sortie.'
                 if ($result -eq 'Passed') { $result = 'Error'; $reason = $notice }
                 elseif ($result -eq 'Failed') { $text = "$notice`n`n$text" }
+            }
+            if ($checkId -eq 'CIS.M365.8.6.1' -and $isV8 -and $result -eq 'Passed') {
+                $LocalCheck = Get-MtRecyfOutlookEvidence
             }
             $said = if ($french.ContainsKey($result)) { $french[$result] } else { $result }
             [pscustomobject]@{
@@ -218,7 +269,9 @@
     # Une lecture dit ce qu'une réussite étaye ; quand l'exécution n'est pas une réussite, le texte le dit avant les résultats.
     $lead = if ($failed -or $investigate) { "$Reading $scope Cette exécution n'est pas une réussite : lisez les résultats des contrôles ci-dessous." } else { "$Reading $scope" }
 
-    if ($checks.Count -eq 1) {
+    if ($direct) {
+        $text = "$lead`n`n$($checks[0].Body)"
+    } elseif ($checks.Count -eq 1) {
         $text = "Contrôle intégré **$($checks[0].Id)** : $($checks[0].Said). $lead`n`n$($checks[0].Body)"
     } else {
         $summary = @($checks | ForEach-Object { "**$($_.Id)** $($_.Said)" }) -join ', '

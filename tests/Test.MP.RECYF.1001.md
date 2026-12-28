@@ -1,35 +1,35 @@
-Cette description vaut pour CIS Microsoft 365 v7. Le pack vérifie la version du référentiel et le nom de la fonction avant de retenir le résultat. Si le numéro a changé de sens en v8 ou si la correspondance reste incertaine, le test est ignoré.
-
-La mesure 8.3-EE du ReCyF v2.5 de l'ANSSI dit :
+La mesure 8.3-EE du ReCyF v2.5 de l'ANSSI porte sur l'authentification des accès distants.
 
 > « Pour les accès visés à la mesure 8.2-EI/EE le mécanisme d’authentification est multifacteur et repose sur au moins un facteur de connaissance (par exemple : authentification avec une carte à puce et un code PIN). »
 
-Les accès visés sont ceux qui passent par un système d'information tiers (mesure 8.1-EI/EE) et que les personnels et les prestataires autorisés par l'entité effectuent (mesure 8.2-EI/EE, qui renvoie à elle-même dans le texte de la version 2.5). La mesure ne vise que les entités essentielles. Elle a trois autres tests dans ce pack : `MP.RECYF.1004` pour les rôles d'administration, `MP.RECYF.1005` pour la gestion Azure et les portails d'administration, `MP.RECYF.1006` pour l'authentification héritée.
+Ces accès passent par un système d'information tiers (8.1-EI/EE) et sont réservés aux personnels et prestataires autorisés (8.2-EI/EE, qui renvoie à elle-même dans la version 2.5). Les tests `MP.RECYF.1004` à `MP.RECYF.1006` couvrent respectivement les rôles d'administration, la gestion Azure et les portails d'administration, puis l'authentification héritée.
 
-Ce test exécute le contrôle intégré [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2) et rapporte son verdict. Ce contrôle lit les stratégies d'accès conditionnel et réussit quand une stratégie activée exige l'authentification multifacteur, ou une force d'authentification, pour tous les utilisateurs et toutes les applications cloud, avec :
+**Ce que vérifie le test.** Une stratégie d'accès conditionnel activée doit cibler tous les utilisateurs et toutes les applications cloud et exiger l'authentification multifacteur (MFA) ou une force d'authentification. Seul Microsoft Rights Management Services peut être exclu par identifiant.
 
-- aucune condition qui la restreigne : plateformes, emplacements, filtre d'appareils, types d'applications clientes, niveaux de risque ou flux d'authentification ;
-- aucun rôle exclu en dehors des deux rôles de synchronisation de l'annuaire ;
-- aucune application exclue en dehors de Microsoft Rights Management Services ;
-- quand elle a plusieurs contrôles d'octroi, tous exigés ensemble, pas offerts en alternative.
+- En CIS v7, [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2) ne vérifie pas les filtres d'applications.
+- En CIS v8, [ASD.ISM-1504](https://maester.dev/docs/tests/ASD.ISM-1504) écarte aussi une stratégie qui comporte un filtre d'exclusion d'applications avec une règle. Il ne traite pas un filtre d'inclusion comme une exclusion. Le contrôle 5.2.2.2 de la v8 exige désormais des méthodes résistantes à l'hameçonnage, alors que la MFA ordinaire suffit ici.
 
-L'accès conditionnel demande Microsoft Entra ID P1.
+La même stratégie doit remplir toutes les conditions. Elle ne doit restreindre ni les plateformes, ni les emplacements, ni les appareils, ni les clients, ni les niveaux de risque, ni les flux d'authentification. Seuls les deux rôles de synchronisation de l'annuaire peuvent être exclus. Si plusieurs contrôles d'octroi sont sélectionnés, la stratégie doit les exiger ensemble (`AND`). Le mode rapport seul ne suffit pas.
 
-Le test est ignoré quand le réglage `Recyf.CategorieEntite` ne reçoit pas de valeur, et pour une entité importante (`EI`), que la mesure ne vise pas. Déclarez-le dans les `GlobalSettings` de `maester-config.json` :
+L'accès conditionnel demande Microsoft Entra ID P1. Si Maester signale que les plans sont illisibles, le résultat ne porte que sur les stratégies autonomes.
 
+Le test est réservé aux entités essentielles. Pour une entité importante (`EI`) ou sans valeur pour `Recyf.CategorieEntite`, il est ignoré (`Skipped`). Pour une entité essentielle, déclarez la catégorie dans `maester-config.json`.
+
+```json
+"GlobalSettings": { "Recyf.CategorieEntite": "EE" }
 ```
-"GlobalSettings": { "Recyf.CategorieEntite": "<EI ou EE>" }
-```
 
-**Ce qu'une réussite étaye.** Les connexions aux applications cloud de Microsoft Entra exigent l'authentification multifacteur, ou une force d'authentification, pour les utilisateurs que la stratégie n'exclut pas, d'où qu'elles viennent, donc aussi depuis un système d'information tiers. C'est une preuve technique pour 8.3-EE dans ce périmètre seulement. Le contrôle ne lit pas les méthodes : il ne montre pas le facteur de connaissance qu'exige la mesure, qu'un mot de passe ou un code PIN apporte et qu'une méthode fondée sur la seule biométrie n'apporte pas. Il accepte toute force d'authentification : Microsoft documente qu'une force n'accorde pas toujours la revendication d'authentification multifacteur, et sa propriété `requirementsSatisfied` dit si elle le fait. Il ne lit pas non plus les utilisateurs, groupes et types d'invités ou d'utilisateurs externes qu'une stratégie exclut, ni un filtre d'applications, et un groupe exclu peut contenir n'importe quel nombre de comptes : gardez la trace de qui est exclu et pourquoi, comme les comptes d'accès d'urgence. Les accès qui ne passent pas par Microsoft Entra, comme un VPN ou un bastion qui authentifie lui-même, ne sont pas lus. Les identités et les connexions hors de ce tenant Microsoft Entra, comme les comptes d'un autre fournisseur d'identité ou d'un autre annuaire, ne sont pas lues.
+Le pack vérifie la version de CIS Microsoft 365 (7.0.0 ou 8.0.0) et la fonction attendue dans le catalogue. Une correspondance absente, ambiguë ou inconnue fait ignorer le test avant toute lecture de la configuration. Le rapport en donne la raison.
 
-**Ce que signifie un échec.** Aucune stratégie activée ne remplit toutes les conditions ci-dessus. Un tenant qui exige l'authentification multifacteur autrement, par exemple par une stratégie par groupe d'applications ou seulement hors de ses emplacements de confiance, échoue au contrôle et peut tout de même mettre en œuvre la mesure, qui ne vise que les accès depuis un système d'information tiers. Lisez le résultat du contrôle sous **What Maester found**.
+**Ce qu'une réussite étaye.** Une stratégie impose la MFA ou une force d'authentification pour les connexions cloud qu'elle couvre. Le test ne vérifie ni le passage par un système d'information tiers, ni le facteur de connaissance exigé par la mesure. Il ne déduit pas les exclusions de personnes, de groupes ou de catégories d'invités et d'utilisateurs externes. Il ne lit pas les méthodes admises par une force personnalisée. Vérifiez aussi sa propriété `requirementsSatisfied`, car une force ne garantit pas toujours une authentification multifacteur. Les identités et connexions hors du tenant Microsoft Entra restent hors du périmètre.
 
-**Ce qu'il faut garder.** Un téléchargement des journaux de connexion, dans le centre d'administration Microsoft Entra sous Entra ID > Monitoring & health > Sign-in logs > Download, montre pour chaque connexion les stratégies d'accès conditionnel qui se sont appliquées, ce que le contrôle ne lit pas. Choisissez JSON pour garder aussi les résultats des stratégies en mode rapport seul.
+**Ce que signifie un échec.** Aucune stratégie lue ne remplit toutes les conditions. Une stratégie limitée aux connexions hors des emplacements de confiance peut répondre au besoin de l'entité tout en échouant ici. Le détail figure sous **What Maester found**.
+
+**Ce qu'il faut garder.** Les journaux de connexion de Microsoft Entra indiquent les stratégies appliquées à chaque connexion. Exportez-les au format JSON pour conserver aussi les résultats du mode rapport seul. Documentez les exclusions, notamment celles des comptes d'accès d'urgence.
 
 #### Correction
 
-Suivez la correction de [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2).
+Vérifiez que la stratégie cible tous les utilisateurs et toutes les applications cloud et impose la MFA ou une force appropriée. Examinez les exceptions et les filtres d'applications. Testez la stratégie en mode rapport seul avant de l'activer et vérifiez séparément le facteur de connaissance pour les accès visés par 8.3-EE.
 
 #### Liens
 

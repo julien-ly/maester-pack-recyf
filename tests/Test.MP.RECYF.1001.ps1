@@ -1,18 +1,16 @@
 ﻿function Test-MtRecyfMfaAccesDistants {
     <#
     .SYNOPSIS
-    Exécute CIS.M365.5.2.2.2 comme preuve technique pour la mesure 8.3-EE du ReCyF v2.5 de l'ANSSI.
+    Vérifie si une stratégie cible tous les utilisateurs et toutes les applications cloud avec la MFA ou une
+    force d’authentification.
 
     .DESCRIPTION
-    La mesure 8.3-EE demande que le mécanisme d'authentification des accès qui passent par un système
-    d'information tiers soit multifacteur et repose sur au moins un facteur de connaissance. Elle ne vise que les
-    entités essentielles : le test est ignoré pour une entité importante, et quand le réglage
-    Recyf.CategorieEntite ne reçoit pas de valeur. CIS.M365.5.2.2.2 lit les stratégies d'accès conditionnel et réussit
-    quand une stratégie activée exige l'authentification multifacteur, ou une force d'authentification, pour tous
-    les utilisateurs et toutes les applications cloud, sans condition qui la restreigne. Il ne lit ni les méthodes
-    qu'admet une force d'authentification, ni les utilisateurs, groupes et types d'invités ou d'utilisateurs
-    externes qu'une stratégie exclut, ni un filtre d'applications. Une réussite étaye 8.3-EE pour les connexions aux
-    applications cloud de Microsoft Entra ; elle ne montre pas le facteur de connaissance.
+    Le test utilise CIS.M365.5.2.2.2 en CIS v7. En v8, ASD.ISM-1504 refuse aussi les filtres d’exclusion
+    d’applications. Une même stratégie doit couvrir toutes les plateformes, localisations, applications
+    clientes et conditions de risque. Seul Microsoft Rights Management Services peut être exclu par
+    identifiant d’application. Le test ne vérifie ni le passage par un système tiers, ni le facteur de
+    connaissance, ni les méthodes d’une force personnalisée, ni les exclusions d’utilisateurs, de groupes ou
+    de catégories d’invités. La mesure 8.3-EE vise uniquement les entités essentielles.
 
     .LINK
     https://messervices.cyber.gouv.fr/documents-ressources/20260317_NIS_V2_ReCyF_v2.5.pdf
@@ -51,5 +49,8 @@
         return $null
     }
 
-    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.2' -Reading 'Une réussite étaye la mesure 8.3-EE pour les connexions aux applications cloud de Microsoft Entra : une stratégie d''accès conditionnel activée exige l''authentification multifacteur, ou une force d''authentification, pour tous les utilisateurs et toutes les applications cloud, d''où que viennent les connexions. Non évalués : le facteur de connaissance qu''exige la mesure, les utilisateurs, groupes et types d''invités ou d''utilisateurs externes que la stratégie exclut, un filtre d''applications et les méthodes qu''admet une force d''authentification personnalisée.'
+    Invoke-MtRecyfBuiltInCheck -Id 'CIS.M365.5.2.2.2' `
+        -Reading 'Pour la mesure 8.3-EE, une réussite indique qu''une stratégie activée exige la MFA ou une force d''authentification pour tous les utilisateurs et toutes les applications cloud. CIS v7 ignore les filtres d''applications.' `
+        -ReadingV8 'Pour la mesure 8.3-EE, le contrôle australien ASD.ISM-1504 recherche une stratégie activée exigeant la MFA ou une force d''authentification pour tous les utilisateurs et toutes les applications cloud. Il refuse les filtres d''exclusion d''applications.' `
+        -Scope 'Seul Microsoft Rights Management Services peut être exclu par identifiant d''application. Le test ne vérifie ni le passage par un système tiers, ni le facteur de connaissance, ni les méthodes d''une force personnalisée, ni les exclusions d''utilisateurs, de groupes ou de catégories d''invités.'
 }
